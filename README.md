@@ -1,4 +1,4 @@
-# NEXTMacPlus 0.2
+# NEXTMacPlus 0.3
 
 A Macintosh Plus core for the ZX Spectrum Next KS3 (Artix-7 XC7A35T, Issue 5 board),
 ported from MiSTer's [MacPlus core](https://github.com/MiSTer-devel/MacPlus_MiSTer)
@@ -37,8 +37,8 @@ The ROMs are not included. Disk images can be anywhere on the card.
 
 ## Building
 
-Double-click `build_all_0.2.bat`. It finds Vivado (D:\AMDDesignTools\2026.2),
-builds `vivado\build\nextmacplus.bit`, makes `release\NEXTMacPlus_0.2.zip`, and
+Double-click `build_all_0.3.bat`. It finds Vivado (D:\AMDDesignTools\2026.2),
+builds `vivado\build\nextmacplus.bit`, makes `release\ZXNEXT-MacPlus v0.3.zip`, and
 copies the core to any Next SD card it finds.
 
 The firmware (PicoRV32, `fw\`) is prebuilt into `fw\hex\`; rebuild it with
