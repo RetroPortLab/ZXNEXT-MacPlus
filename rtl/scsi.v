@@ -748,7 +748,7 @@ reg wr_pending;
 reg io_rd_d;
 assign io_rd = io_rd_d | ca_io_rd_w;
 
-always @(posedge clk) begin
+always @(posedge clk) begin : io_engine
 	reg old_wr;
 	reg rd_busy;   // a read-prefetch sector fetch is outstanding
 
@@ -792,7 +792,7 @@ end
 
 reg  stb_ack;
 reg  stb_adv;
-always @(posedge clk) begin
+always @(posedge clk) begin : ack_strobe
 	reg old_ack;
 	
 	old_ack <= ack;
