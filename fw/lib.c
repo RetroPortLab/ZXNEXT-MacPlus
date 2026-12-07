@@ -79,7 +79,7 @@ void strlcat_(char *d, const char *s, size_t n)
 	if (l < n) strlcpy_(d + l, s, n - l);
 }
 
-uint8_t scratch[3072] __attribute__((aligned(4)));
+uint8_t scratch[2560] __attribute__((aligned(4)));
 
 void delay_ms(uint32_t ms)
 {
@@ -184,3 +184,18 @@ int __divsi3(int n, int d)
 	return (n < 0) != (d < 0) ? -(int)q : (int)q;
 }
 int __modsi3(int n, int d) { return n - __divsi3(n, d) * d; }
+
+// 64-bit divide and remainder for FatFs's exFAT code (file offsets and sizes
+// are 64-bit there; AmigaNext's).  Nearly every call fits in 32 bits: the CPU
+// divides those.
+uint64_t __udivdi3(uint64_t n, uint64_t d)
+{
+	if (!(n >> 32) && !(d >> 32)) return (uint32_t)n / (uint32_t)d;
+	uint64_t q = 0, r = 0;
+	for (int i = 63; i >= 0; i--) {
+		r = (r << 1) | ((n >> i) & 1);
+		if (r >= d) { r -= d; q |= 1ull << i; }
+	}
+	return q;
+}
+uint64_t __umoddi3(uint64_t n, uint64_t d) { return n - __udivdi3(n, d) * d; }

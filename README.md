@@ -1,10 +1,14 @@
-# ZXNEXT-MacPlus v0.4
+# ZXNEXT-MacPlus v0.5
 
 An Apple Macintosh Plus for the ZX Spectrum Next (KS3, board Issue 5).
 
 ## What's new
 
-- First release.
+**v0.5**
+- exFAT SD cards work as well as FAT32, including an exFAT partition next to the Next's FAT32 one. The card the Next starts from must still have FAT32 first.
+- Floppy disks are read straight from the SD card as the Mac uses them, instead of being loaded whole when you insert them. Inserting a disk is instant. This frees the Next's memory for 4 MB of Mac memory in a later version.
+
+**v0.4: first release**
 - Mac Plus, Mac SE, Mac 128K, 512K and 512Ke, with 1 MB of memory.
 - Two floppy drives, two SCSI hard disks and an HD20 hard disk.
 - Picture over HDMI (720p or 480p) or VGA, in white, amber, green or paper.
@@ -21,6 +25,8 @@ An Apple Macintosh Plus for the ZX Spectrum Next (KS3, board Issue 5).
    - floppies: `.dsk` (400K or 800K)
    - hard disks: `.img`, `.vhd`, `.hda` or `.hdv`
 4. Choose **Mac Plus** from the Next's cores menu.
+
+SD cards can be FAT32 or exFAT. The menu's file list shows both cards, and any extra partitions on them, at the top of each card.
 
 ## Using it
 

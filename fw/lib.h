@@ -26,7 +26,7 @@ static inline int toupper(int c) { return (c >= 'a' && c <= 'z') ? c - 32 : c; }
 // one 4 KB buffer shared by jobs that never run at the same time:
 // the Amiga Forever key while a Kickstart loads, a .cue file being parsed,
 // the CD32 save memory being loaded or written
-extern uint8_t scratch[3072];
+extern uint8_t scratch[2560];   // the file list (1950 bytes), settings text (under 1.8 KB), ROM reads (2 KB)
 
 // debug text out of the UART (joystick port pin 7): only in a firmware built
 // with "make EXTRA=-DUART_DEBUG", to keep the room for the menu's features

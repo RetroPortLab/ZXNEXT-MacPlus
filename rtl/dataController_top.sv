@@ -94,6 +94,8 @@ module dataController_top(
 	input dskReadAckInt,
 	output [21:0] dskReadAddrExt,
 	input dskReadAckExt,
+	output [15:0] dskCylInt,     // NEXTMacPlus: each head's cylinder, for the track caches
+	output [15:0] dskCylExt,
 
 	// floppy write path
 	input [1:0] writeProtect, // {ext,int}
@@ -509,6 +511,8 @@ module dataController_top(
 		.diskAct(diskAct),
 
 		.dskReadAddrInt(dskReadAddrInt),
+		.dskCylInt(dskCylInt),
+		.dskCylExt(dskCylExt),
 		.dskReadAckInt(dskReadAckInt),
 		.dskReadAddrExt(dskReadAddrExt),
 		.dskReadAckExt(dskReadAckExt),

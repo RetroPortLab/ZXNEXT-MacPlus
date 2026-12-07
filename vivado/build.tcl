@@ -43,7 +43,7 @@ read_verilog -sv [list \
 	$rtl/dataController_top.sv $rtl/ncr5380.sv $rtl/cd_audio.sv $rtl/ps2_kbd.sv $rtl/adb.sv ]
 read_verilog [list \
 	$rtl/addrController_top.v $rtl/addrDecoder.v $rtl/cpu_wait.v $rtl/videoTimer.v $rtl/videoShifter.v \
-	$rtl/iwm.v $rtl/floppy.v $rtl/floppy_loader.v $rtl/floppy_sd_writer.v \
+	$rtl/iwm.v $rtl/floppy.v $rtl/floppy_cache.v $rtl/floppy_sd_writer.v \
 	$rtl/floppy_track_decoder.v $rtl/floppy_track_encoder.v $rtl/floppy_write_committer.v \
 	$rtl/scsi.v $rtl/scc.v $rtl/ps2_mouse.v $rtl/rtc.v $rtl/dcd.v $rtl/dcd_disk.v $rtl/dcd_link.v \
 	$rtl/disk_pwm_duty.v $rtl/mac_model.v $rtl/cd_mix.v $rtl/dc_blocker_slow.v \

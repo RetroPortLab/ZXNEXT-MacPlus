@@ -91,6 +91,7 @@ module floppy
 	output act,
 
 	output [21:0] dskReadAddr,
+	output [15:0] dskCyl,      // NEXTMacPlus: the head's cylinder, for the track cache
 	input dskReadAck,
 	input [7:0] dskReadData,
 
@@ -173,6 +174,7 @@ module floppy
 		.track   ( driveTrack ),
 
 		.addr    ( dskReadAddr ),
+		.cyl     ( dskCyl ),
 		.idata   ( dskReadDataLatch ),
 		.odata   ( dskReadDataEnc ),
 

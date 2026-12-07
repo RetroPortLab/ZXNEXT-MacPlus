@@ -25,6 +25,9 @@ module floppy_track_encoder (
    input [6:0] 	track, // current track
 
 	output reg [21:0] 	addr,   // address to fetch from
+	// NEXTMacPlus: the head's cylinder in the image, for the track cache
+	// (floppy_cache.v): {first 512-byte block, blocks in the cylinder}
+	output [15:0]	cyl,
    input [7:0] 	idata,
 
    output [7:0] 	odata,
@@ -429,5 +432,8 @@ always @(posedge clk or posedge rst) begin
 		endcase
    end 
 end
+
+// NEXTMacPlus: the cylinder for the track cache (after soff and spt are declared)
+assign cyl = { sides ? { soff, 1'b0 } : { 1'b0, soff }, sides ? { spt, 1'b0 } : { 1'b0, spt } };
 
 endmodule

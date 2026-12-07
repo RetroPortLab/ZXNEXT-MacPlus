@@ -348,15 +348,13 @@ wire snd_alt;
 wire loadSound;
 wire snd_advance;
 
-wire dskReadAckInt;
+wire dskReadAckInt;               // (the caches' acknowledges, to the drives)
 wire [21:0] dskReadAddrInt;
 wire dskReadAckExt;
 wire [21:0] dskReadAddrExt;
+wire dskSlotInt, dskSlotExt;      // each drive's read slot, from the address controller
+wire [15:0] dskCylInt, dskCylExt; // each head's cylinder
 
-wire [21:0] ldr_int_wr_addr, ldr_ext_wr_addr;
-wire        ldr_int_wr_req,  ldr_ext_wr_req;
-wire        ldr_int_wr_ack,  ldr_ext_wr_ack;
-wire [15:0] ldr_int_wr_data, ldr_ext_wr_data;
 wire        dskLoadWrEn;
 wire        dskLoadSelExt;
 
@@ -372,19 +370,10 @@ wire        wr_int_fetch_req,  wr_ext_fetch_req;
 wire        wr_int_fetch_ack,  wr_ext_fetch_ack;
 wire        dskLoadRdEn;
 
-wire [21:0] slot3_int_addr = ldr_int_wr_req ? ldr_int_wr_addr : wc_int_wr_addr;
-wire        slot3_int_req  = ldr_int_wr_req | wc_int_wr_req;
-wire [15:0] slot3_int_data = ldr_int_wr_req ? ldr_int_wr_data : wc_int_wr_data;
-wire        slot3_int_ack;
-assign ldr_int_wr_ack = slot3_int_ack &  ldr_int_wr_req;
-assign wc_int_wr_ack  = slot3_int_ack & ~ldr_int_wr_req;
-
-wire [21:0] slot3_ext_addr = ldr_ext_wr_req ? ldr_ext_wr_addr : wc_ext_wr_addr;
-wire        slot3_ext_req  = ldr_ext_wr_req | wc_ext_wr_req;
-wire [15:0] slot3_ext_data = ldr_ext_wr_req ? ldr_ext_wr_data : wc_ext_wr_data;
-wire        slot3_ext_ack;
-assign ldr_ext_wr_ack = slot3_ext_ack &  ldr_ext_wr_req;
-assign wc_ext_wr_ack  = slot3_ext_ack & ~ldr_ext_wr_req;
+// (the SRAM's disk slot is no longer used: the floppies live on the card and
+// in their track caches, floppy_cache.v)
+wire        slot3_int_ack, slot3_ext_ack;
+wire        ac_fetch_ack_int, ac_fetch_ack_ext;
 
 wire ldr_int_readonly, ldr_ext_readonly;
 wire wp_int = ~status[6] | ldr_int_readonly;
@@ -533,25 +522,25 @@ addrController_top ac0
 	.snd_advance(snd_advance),
 
 	.dskReadAddrInt(dskReadAddrInt),
-	.dskReadAckInt(dskReadAckInt),
+	.dskReadAckInt(dskSlotInt),
 	.dskReadAddrExt(dskReadAddrExt),
-	.dskReadAckExt(dskReadAckExt),
+	.dskReadAckExt(dskSlotExt),
 
-	.dskLoadAddrInt(slot3_int_addr),
-	.dskLoadReqInt(slot3_int_req),
+	.dskLoadAddrInt(22'd0),
+	.dskLoadReqInt(1'b0),
 	.dskLoadAckInt(slot3_int_ack),
-	.dskLoadAddrExt(slot3_ext_addr),
-	.dskLoadReqExt(slot3_ext_req),
+	.dskLoadAddrExt(22'd0),
+	.dskLoadReqExt(1'b0),
 	.dskLoadAckExt(slot3_ext_ack),
 	.dskLoadWrEn(dskLoadWrEn),
 	.dskLoadSelExt(dskLoadSelExt),
 
-	.dskFetchAddrInt(wr_int_fetch_addr),
-	.dskFetchReqInt(wr_int_fetch_req),
-	.dskFetchAckInt(wr_int_fetch_ack),
-	.dskFetchAddrExt(wr_ext_fetch_addr),
-	.dskFetchReqExt(wr_ext_fetch_req),
-	.dskFetchAckExt(wr_ext_fetch_ack),
+	.dskFetchAddrInt(22'd0),
+	.dskFetchReqInt(1'b0),
+	.dskFetchAckInt(ac_fetch_ack_int),
+	.dskFetchAddrExt(22'd0),
+	.dskFetchReqExt(1'b0),
+	.dskFetchAckExt(ac_fetch_ack_ext),
 	.dskLoadRdEn(dskLoadRdEn)
 );
 
@@ -630,6 +619,8 @@ dataController_top #(.SCSI_DEVS(SCSI_DEVS), .SCSI_CD_DEV(SCSI_CD_DEV)) dc0
 	.dskReadAckInt(dskReadAckInt),
 	.dskReadAddrExt(dskReadAddrExt),
 	.dskReadAckExt(dskReadAckExt),
+	.dskCylInt(dskCylInt),
+	.dskCylExt(dskCylExt),
 	.diskMotor(diskMotor),
 	.diskAct(diskAct),
 
@@ -698,23 +689,36 @@ wire        ldr_int_done, ldr_ext_done;
 wire [63:0] ldr_int_size, ldr_ext_size;
 wire [15:0] sdram_out;
 
-floppy_loader ldr_int
+wire [7:0]  cache_int_q;
+wire [15:0] cache_int_fetch_q;
+floppy_cache ldr_int
 (
 	.clk_sys(clk_sys),
 	.reset(reset),
 	.img_mounted(img_mounted[2]),
 	.img_size(img_size),
 	.img_readonly(img_readonly),
+	.eject(diskEject[0]),
 	.sd_lba(ldr_int_sd_lba),
 	.sd_rd(ldr_int_sd_rd),
 	.sd_ack(sd_ack[2]),
 	.sd_buff_addr(sd_buff_addr),
 	.sd_buff_dout(sd_buff_dout),
 	.sd_buff_wr(sd_buff_wr),
-	.wr_addr(ldr_int_wr_addr),
-	.wr_data(ldr_int_wr_data),
-	.wr_req(ldr_int_wr_req),
-	.wr_ack(ldr_int_wr_ack),
+	.cyl(dskCylInt),
+	.rd_addr(dskReadAddrInt),
+	.rd_slot(dskSlotInt),
+	.rd_ok(dskReadAckInt),
+	.rd_data(cache_int_q),
+	.wr_addr(wc_int_wr_addr),
+	.wr_data(wc_int_wr_data),
+	.wr_req(wc_int_wr_req),
+	.wr_ack(wc_int_wr_ack),
+	.fetch_addr(wr_int_fetch_addr),
+	.fetch_req(wr_int_fetch_req),
+	.fetch_ack(wr_int_fetch_ack),
+	.fetch_data(cache_int_fetch_q),
+	.wr_busy(wr_int_busy),
 	.done(ldr_int_done),
 	.loaded_size(ldr_int_size),
 	.readonly_latched(ldr_int_readonly),
@@ -722,23 +726,36 @@ floppy_loader ldr_int
 	.busy(ldr_int_busy)
 );
 
-floppy_loader ldr_ext
+wire [7:0]  cache_ext_q;
+wire [15:0] cache_ext_fetch_q;
+floppy_cache ldr_ext
 (
 	.clk_sys(clk_sys),
 	.reset(reset),
 	.img_mounted(img_mounted[3]),
 	.img_size(img_size),
 	.img_readonly(img_readonly),
+	.eject(diskEject[1]),
 	.sd_lba(ldr_ext_sd_lba),
 	.sd_rd(ldr_ext_sd_rd),
 	.sd_ack(sd_ack[3]),
 	.sd_buff_addr(sd_buff_addr),
 	.sd_buff_dout(sd_buff_dout),
 	.sd_buff_wr(sd_buff_wr),
-	.wr_addr(ldr_ext_wr_addr),
-	.wr_data(ldr_ext_wr_data),
-	.wr_req(ldr_ext_wr_req),
-	.wr_ack(ldr_ext_wr_ack),
+	.cyl(dskCylExt),
+	.rd_addr(dskReadAddrExt),
+	.rd_slot(dskSlotExt),
+	.rd_ok(dskReadAckExt),
+	.rd_data(cache_ext_q),
+	.wr_addr(wc_ext_wr_addr),
+	.wr_data(wc_ext_wr_data),
+	.wr_req(wc_ext_wr_req),
+	.wr_ack(wc_ext_wr_ack),
+	.fetch_addr(wr_ext_fetch_addr),
+	.fetch_req(wr_ext_fetch_req),
+	.fetch_ack(wr_ext_fetch_ack),
+	.fetch_data(cache_ext_fetch_q),
+	.wr_busy(wr_ext_busy),
 	.done(ldr_ext_done),
 	.loaded_size(ldr_ext_size),
 	.readonly_latched(ldr_ext_readonly),
@@ -759,7 +776,7 @@ floppy_sd_writer wr_int
 	.fetch_addr(wr_int_fetch_addr),
 	.fetch_req(wr_int_fetch_req),
 	.fetch_ack(wr_int_fetch_ack),
-	.fetch_data(sdram_out),
+	.fetch_data(cache_int_fetch_q),
 	.sd_lba(wr_int_sd_lba),
 	.sd_wr(wr_int_sd_wr),
 	.sd_ack(sd_ack[2]),
@@ -781,7 +798,7 @@ floppy_sd_writer wr_ext
 	.fetch_addr(wr_ext_fetch_addr),
 	.fetch_req(wr_ext_fetch_req),
 	.fetch_ack(wr_ext_fetch_ack),
-	.fetch_data(sdram_out),
+	.fetch_data(cache_ext_fetch_q),
 	.sd_lba(wr_ext_sd_lba),
 	.sd_wr(wr_ext_sd_wr),
 	.sd_ack(sd_ack[3]),
@@ -790,9 +807,8 @@ floppy_sd_writer wr_ext
 	.busy(wr_ext_busy)
 );
 
-wire [15:0] slot3_wr_data = dskLoadSelExt ? slot3_ext_data : slot3_int_data;
 
-// a floppy image is "in" once the loader has put all of it into the SRAM
+// a floppy image is "in" once its cache has read the disk's sidedness
 always @(posedge clk_sys) begin
 	if (img_mounted[2] && img_size != 0) begin dsk_int_ds <= 1'b0; dsk_int_ss <= 1'b0; end
 	else if (ldr_int_done) begin
@@ -836,20 +852,20 @@ end
 wire download_cycle = dio_download && dioBusControl;
 
 // ------------------------------------------------------------------ the memory bus (MacPlus.sv's SDRAM wiring)
-wire dsk_cycle = dskReadAckInt || dskReadAckExt || dskLoadWrEn || dskLoadRdEn;
 wire [20:0] rom_read_addr = {1'b0, romSlot, memoryAddr[18:1]};
 
 wire [24:0] mem_addr = download_cycle ? {4'd0, dio_a}                           :
                        ~_romOE        ? (`SDRAM_ROM_BASE  + rom_read_addr)     :
-                       dsk_cycle      ? (`SDRAM_DISK_BASE + memoryAddr[21:1])  :
                                         (`SDRAM_RAM_BASE  + memoryAddr[21:1]);
-wire [15:0] mem_din  = download_cycle ? dio_data  : dskLoadWrEn ? slot3_wr_data : memoryDataOut;
-wire  [1:0] mem_ds   = download_cycle ? 2'b11     : dskLoadWrEn ? 2'b11          : { !_memoryUDS, !_memoryLDS };
-wire        mem_we   = download_cycle ? dio_write : dskLoadWrEn ? 1'b1           : !_ramWE;
-wire        mem_oe   = download_cycle ? 1'b0                  : (!_ramOE || !_romOE || dskReadAckInt || dskReadAckExt || dskLoadRdEn);
-wire [15:0] sdram_do = download_cycle ? 16'hffff : (dskReadAckInt || dskReadAckExt) ? extra_rom_data_demux : sdram_out;
-// the floppy image is byte wide: the byte at memoryAddr[0], both halves
-wire [15:0] extra_rom_data_demux = memoryAddr[0] ? {sdram_out[7:0], sdram_out[7:0]} : {sdram_out[15:8], sdram_out[15:8]};
+wire [15:0] mem_din  = download_cycle ? dio_data  : memoryDataOut;
+wire  [1:0] mem_ds   = download_cycle ? 2'b11     : { !_memoryUDS, !_memoryLDS };
+wire        mem_we   = download_cycle ? dio_write : !_ramWE;
+wire        mem_oe   = download_cycle ? 1'b0      : (!_ramOE || !_romOE);
+// a drive's read slot: the byte from its track cache, both halves (the drive
+// takes the low one; MiSTer's byte demux from the SDRAM did the same)
+wire [15:0] sdram_do = download_cycle ? 16'hffff :
+                       dskSlotInt ? {cache_int_q, cache_int_q} :
+                       dskSlotExt ? {cache_ext_q, cache_ext_q} : sdram_out;
 
 // ------------------------------------------------------------------ SRAM
 // One access per 8 MHz bus cycle (4 clk_sys), in step with the Mac's bus

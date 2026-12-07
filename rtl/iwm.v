@@ -64,6 +64,8 @@ module iwm
 	output [21:0] dskReadAddrExt,
 	input dskReadAckExt,
 	input [7:0] dskReadData,
+	output [15:0] dskCylInt,   // NEXTMacPlus: each head's cylinder, for the track caches
+	output [15:0] dskCylExt,
 
 	// floppy write path
 	input [1:0] writeProtect, // {ext,int} - OSD toggle ANDed with img_readonly, per drive
@@ -192,6 +194,7 @@ module iwm
 		.act(diskAct[0]),
 
 		.dskReadAddr(dskReadAddrInt),
+		.dskCyl(dskCylInt),
 		.dskReadAck(dskReadAckInt),
 		.dskReadData(dskReadData),
 
@@ -238,6 +241,7 @@ module iwm
 		.act(diskAct[1]),
 
 		.dskReadAddr(dskReadAddrExt),
+		.dskCyl(dskCylExt),
 		.dskReadAck(dskReadAckExt),
 		.dskReadData(dskReadData),
 

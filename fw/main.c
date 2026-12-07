@@ -12,16 +12,21 @@
 #include "fatfs/ff.h"
 #include "disks.h"
 
-#define VERSION "NEXTMacPlus 0.4"
+#define VERSION "NEXTMacPlus 0.5"
 #define MACHINE "Mac Plus"
 
 // SRAM (word addresses: rtl/sdram_map.vh)
 #define ROM_BASE    0x150000u
 #define ROM_SLOT(n) (ROM_BASE + (uint32_t)(n) * 0x40000u)
 
-static FATFS fs[2];
+// Drives: 0: and 1: are the first FAT32 or exFAT partition of SD0 (the card the
+// Next boots from) and SD1; 2: and 3: are SD0's partitions 2 and 3, 4: and 5:
+// SD1's (AmigaNext's layout, two partitions a card fewer: each drive costs
+// 848 bytes of the control CPU's 48 KB).
+PARTITION VolToPart[FF_VOLUMES] = { {0,0}, {1,0}, {0,2}, {0,3}, {1,2}, {1,3} };
+static FATFS fs[FF_VOLUMES];
 static int sd_mounted;
-static int card_ok[2];
+static int card_ok[FF_VOLUMES];   // per drive: mounted
 static int home_card;            // the card with /macplus: the default drive
 
 // ------------------------------------------------------------ settings
@@ -64,11 +69,11 @@ static void cfg_save(void)
 {
 	FIL fl; UINT n; char *line = (char *)scratch;
 	if (f_open(&fl, cfg_name(), FA_WRITE | FA_CREATE_ALWAYS) != FR_OK) return;
-	snprintf_(line, 3000, "model=%s\nhdmi_video=%s\n", model_cfg[model], hdmi720 ? "720p" : "480p");
+	snprintf_(line, sizeof(scratch), "model=%s\nhdmi_video=%s\n", model_cfg[model], hdmi720 ? "720p" : "480p");
 	for (int s = 0; s < D_SLOTS; s++) if (slot_key[s][0]) {
-		int l = strlen(line); snprintf_(line + l, 3000 - l, "%s=%s\n", slot_key[s], disk_path[s]);
+		int l = strlen(line); snprintf_(line + l, sizeof(scratch) - l, "%s=%s\n", slot_key[s], disk_path[s]);
 	}
-	for (unsigned i = 0; i < CFG_NUMS; i++) { int l = strlen(line); snprintf_(line + l, 3000 - l, "%s=%u\n", cfg_num[i].key, *cfg_num[i].v); }
+	for (unsigned i = 0; i < CFG_NUMS; i++) { int l = strlen(line); snprintf_(line + l, sizeof(scratch) - l, "%s=%u\n", cfg_num[i].key, *cfg_num[i].v); }
 	f_write(&fl, line, strlen(line), &n);
 	f_close(&fl);
 }
@@ -244,7 +249,16 @@ static int at_root(const char *p)
 	if (p[0] && p[1] == ':') p += 2;
 	return !p[0] || !strcmp(p, "/");
 }
-static int is_card_name(const char *n) { return (n[0] == '0' || n[0] == '1') && n[1] == ':' && !n[2]; }
+static int is_card_name(const char *n) { return n[0] >= '0' && n[0] < '0' + FF_VOLUMES && n[1] == ':' && !n[2]; }
+// "SD card 0", or "SD0 part 2" for a card's further partitions
+static const char *drive_name(const char *n)
+{
+	static char b[16];
+	int v = n[0] - '0';
+	if (v < 2) snprintf_(b, sizeof(b), "SD card %d", v);
+	else snprintf_(b, sizeof(b), "SD%d part %d", VolToPart[v].pd, VolToPart[v].pt);
+	return b;
+}
 
 static int ext_ok(const char *name)
 {
@@ -262,9 +276,11 @@ static void win_load(const char *key, int mode)
 	file_count = wn = wrank = 0;
 	if (disk_mounted(pick_slot)) win_add(0, "\x01");          // "Eject": sorts first
 	if (!at_root(cur_dir)) win_add(0, "..");
-	else if (card_ok[0] && card_ok[1]) {
+	else {
+		// at a drive's root: the other drives (cards and their further partitions)
 		int here = (cur_dir[0] && cur_dir[1] == ':') ? cur_dir[0] - '0' : home_card;
-		win_add(0, here ? "0:" : "1:");
+		for (int v = 0; v < FF_VOLUMES; v++)
+			if (card_ok[v] && v != here) { char dn[3] = { '0' + v, ':', 0 }; win_add(0, dn); }
 	}
 	if (f_opendir(&d, cur_dir[0] ? cur_dir : "/") != FR_OK) return;
 	while (f_readdir(&d, &fi) == FR_OK && fi.fname[0]) {
@@ -360,9 +376,9 @@ static void draw_menu(void)
 			}
 		}
 		osd_rule(1 + MI_HD20); osd_rule(1 + MI_INPUT); osd_rule(1 + MI_AUTO);
-		if (!sd_mounted) draw_footer("No SD card / FAT32", 1);
+		if (!sd_mounted) draw_footer("No SD card (FAT32 or exFAT)", 1);
 		else if (status_msg[0]) draw_footer(status_msg, 1);
-		else if (disk_busy()) draw_footer("Loading the floppy...", 0);
+		else if (disk_busy()) draw_footer("Reading the floppy...", 0);
 		else if (menu_sel >= MI_TINT && menu_sel <= MI_AUTO) draw_footer("\x1e \x1f change   Esc close", 0);
 		else draw_footer("Enter select   Esc close", 0);
 	}
@@ -395,7 +411,7 @@ static void draw_menu(void)
 			if (i >= wn) break;
 			const char *ic = ISEJECT(n) ? IC_EJECT : ISDIR(n) ? (strcmp(FNAME(n), "..") ? IC_FOLDER : IC_PARENT) : (pick_slot == D_FD1 || pick_slot == D_FD2) ? IC_FLOPPY : IC_HDD;
 			const char *nm = ISEJECT(n) ? "Eject the disk" : !strcmp(FNAME(n), "..") ? "Parent folder" :
-			                 is_card_name(FNAME(n)) ? (FNAME(n)[0] == '0' ? "SD card 0" : "SD card 1") : FNAME(n);
+			                 is_card_name(FNAME(n)) ? drive_name(FNAME(n)) : FNAME(n);
 			if (n == menu_sel) {
 				strlcpy_(v, scrolled(nm, 28), 29);
 				nm = v;
@@ -612,6 +628,16 @@ int main(void)
 		if (!card_ok[0]) delay_ms(200);
 	}
 	card_ok[1] = f_mount(&fs[1], "1:", 1) == FR_OK;
+	// a card's further partitions (an exFAT one beside the Next's FAT32 one, say);
+	// none on a card without a partition table
+	for (int v = 2; v < FF_VOLUMES; v++) {
+		int c = VolToPart[v].pd;
+		if (!card_ok[c] || fs[c].volbase == 0) continue;
+		char dn[3] = { '0' + v, ':', 0 };
+		card_ok[v] = f_mount(&fs[v], dn, 1) == FR_OK;
+		if (card_ok[v] && fs[v].volbase == fs[c].volbase) { f_unmount(dn); card_ok[v] = 0; }   // the card's first again
+		if (card_ok[v]) printf_("sd: SD%d part %d mounted\n", c, VolToPart[v].pt);
+	}
 	sd_mounted = card_ok[0] | card_ok[1];
 	pick_home_card();
 	POST = sd_mounted ? 0x02 : 0x42;
