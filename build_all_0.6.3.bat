@@ -4,7 +4,7 @@ rem NEXTMacPlus (KS3): builds the core in a fresh Vivado, then copies the
 rem bitstream to any Next SD card it finds (TBBLUE.FW or \machines), into
 rem \machines\macplus (made if missing, with its core.cfg and core.nxi), and
 rem makes \macplus for the ROMs and the disk images.
-rem This file is named for the version (build_all_0.6.2.bat now) and is renamed
+rem This file is named for the version (build_all_0.6.3.bat now) and is renamed
 rem with every one.
 rem It also makes a release named after the version in fw\main.c:
 rem release\ZXNEXT-MacPlus v0.6.2\ (the files as they go on the SD card) and
