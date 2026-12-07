@@ -12,7 +12,7 @@
 #include "fatfs/ff.h"
 #include "disks.h"
 
-#define VERSION "NEXTMacPlus 0.6.3"
+#define VERSION "NEXTMacPlus 0.6.4"
 #define MACHINE "Mac Plus"
 
 // SRAM (word addresses: rtl/sdram_map.vh)
@@ -380,6 +380,7 @@ static void draw_menu(void)
 		else if (status_msg[0]) draw_footer(status_msg, 1);
 		else if (disk_busy()) draw_footer("Reading the floppy...", 0);
 		else if (menu_sel >= MI_TINT && menu_sel <= MI_AUTO) draw_footer("\x1e \x1f change   Esc close", 0);
+		else if (menu_sel <= MI_HD20 && disk_mounted(item_slot[menu_sel])) draw_footer("\x1e eject   Enter change disk", 0);
 		else draw_footer("Enter select   Esc close", 0);
 	}
 	else if (menu_mode == M_MACH) {
@@ -473,6 +474,9 @@ static __attribute__((noinline)) void menu_key(int k)
 			switch (menu_sel) {
 			case MI_FD1: case MI_FD2: case MI_SCSI6: case MI_SCSI5: case MI_HD20:
 				if (k == MK_ENTER || k == MK_RIGHT) open_files(item_slot[menu_sel]);
+				// left ejects the disk straight from here (the file list's
+				// "Eject the disk" does the same)
+				else if (disk_mounted(item_slot[menu_sel]) && !disk_busy()) { status_msg[0] = 0; unmount(item_slot[menu_sel]); cfg_save(); }
 				break;
 			case MI_RESET: if (k == MK_ENTER) { mac_reset(); menu_close(); return; } break;
 			case MI_MACH:  if (k == MK_ENTER || k == MK_RIGHT) { menu_mode = M_MACH; menu_sel = 0; } break;

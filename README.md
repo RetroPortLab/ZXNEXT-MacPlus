@@ -1,8 +1,11 @@
-# ZXNEXT-MacPlus v0.6.3
+# ZXNEXT-MacPlus v0.6.4
 
 An Apple Macintosh Plus for the ZX Spectrum Next (KS3, board Issue 5).
 
 ## What's new
+
+**v0.6.4**
+- Eject a floppy or hard disk straight from the menu: select the drive and press left. Ejecting a hard disk the Mac is using is like pulling its cable, so quit to the Finder first or reset the Mac after.
 
 **v0.6.3**
 - The cores screen shows a photo of a real Macintosh Plus (the picture there was garbled before).
@@ -38,7 +41,7 @@ SD cards can be FAT32 or exFAT. The menu's file list shows both cards, and any e
 
 **Open the menu:** F12 on a PS/2 keyboard, EXTEND + ENTER on the Next's keyboard, or the Drive button.
 
-In the menu, choose a drive to pick a disk image for it, or Eject. The core remembers your disks and settings for next time.
+In the menu, choose a drive to pick a disk image for it. To eject a floppy or hard disk, select its drive and press left (or choose Eject at the top of its file list). The core remembers your disks and settings for next time.
 
 **Menu items:**
 - Floppy 1, Floppy 2, SCSI disk 6, SCSI disk 5, HD20
