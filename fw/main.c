@@ -12,7 +12,7 @@
 #include "fatfs/ff.h"
 #include "disks.h"
 
-#define VERSION "NEXTMacPlus 0.3"
+#define VERSION "NEXTMacPlus 0.4"
 #define MACHINE "Mac Plus"
 
 // SRAM (word addresses: rtl/sdram_map.vh)

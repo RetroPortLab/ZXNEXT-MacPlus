@@ -1,55 +1,56 @@
-# NEXTMacPlus 0.3
+# ZXNEXT-MacPlus v0.4
 
-A Macintosh Plus core for the ZX Spectrum Next KS3 (Artix-7 XC7A35T, Issue 5 board),
-ported from MiSTer's [MacPlus core](https://github.com/MiSTer-devel/MacPlus_MiSTer)
-(Steve Chamberlin's Plus Too, Sorgelig and others). Ported by Tyke (Retro Port Lab).
+An Apple Macintosh Plus for the ZX Spectrum Next (KS3, board Issue 5).
 
-Status: first source drop, not yet built or tested on the board.
+## What's new
 
-## What it is
+- First release.
+- Mac Plus, Mac SE, Mac 128K, 512K and 512Ke, with 1 MB of memory.
+- Two floppy drives, two SCSI hard disks and an HD20 hard disk.
+- Picture over HDMI (720p or 480p) or VGA, in white, amber, green or paper.
+- PS/2 keyboard and mouse, the Next's own keyboard, or a joystick as the mouse.
 
-- 68000 (fx68k) at 8 MHz, or 16 MHz with turbo
-- Mac Plus, SE, 128K, 512K and 512Ke (1 MB on the Plus and SE)
-- Two floppy drives (400K and 800K .dsk), SCSI disks 6 and 5, HD20
-- PS/2 keyboard and mouse, the Next's keyboard, a joystick as the mouse
-- HDMI at 720p (picture doubled to 1024×684) or 480p (with VGA); white, amber,
-  green or paper screen; scanlines at 720p; HDMI sound
-- No CD-ROM (left out to save room)
+## Installing
 
-## On the SD card
+1. Copy the `machines` and `macplus` folders from this zip to the root of your Next's SD card.
+2. Put your own Mac ROM in `\macplus` (not included):
+   - `boot0.rom`: Mac Plus ROM (also used for the 512Ke)
+   - `boot1.rom`: Mac SE ROM
+   - `boot2.rom`: Mac 128K / 512K ROM
+3. Put your disk images anywhere on the card:
+   - floppies: `.dsk` (400K or 800K)
+   - hard disks: `.img`, `.vhd`, `.hda` or `.hdv`
+4. Choose **Mac Plus** from the Next's cores menu.
 
-```
-\machines\macplus\core3.bit   core.cfg   core.nxi
-\macplus\boot0.rom            Mac Plus ROM (128 KB)
-\macplus\boot1.rom            Mac SE ROM (256 KB)
-\macplus\boot2.rom            Mac 128K/512K ROM (64 KB)
-\macplus\nextmacplus.cfg      settings (written by the core)
-```
+## Using it
 
-The ROMs are not included. Disk images can be anywhere on the card.
+**Open the menu:** F12 on a PS/2 keyboard, EXTEND + ENTER on the Next's keyboard, or the Drive button.
 
-## Keys
+In the menu, choose a drive to pick a disk image for it, or Eject. The core remembers your disks and settings for next time.
 
-- Menu: F12 (PS/2), EXTEND+ENTER (Next keyboard) or the Drive button
-- Next keyboard: CAPS SHIFT = Shift, SYMBOL SHIFT = Command, GRAPH = Option;
-  EXTEND+V/B/N/M = / \ [ ]
-- NMI: reset the Mac. Hold RESET: back to the Next.
+**Menu items:**
+- Floppy 1, Floppy 2, SCSI disk 6, SCSI disk 5, HD20
+- Reset the Mac
+- Machine: model, CPU speed (8 MHz real, or 16 MHz), floppy writes on or off
+- Mouse and joystick: mouse speed, joystick as mouse
+- Screen colour, scanlines (720p), HDMI 720p or 480p, HDMI sound
+- Disks at start: the last ones, or none
 
-## Building
+**Next keyboard:**
+- CAPS SHIFT is Shift, SYMBOL SHIFT is Command, GRAPH is Option
+- EXTEND + V / B / N / M type / \ [ ]
 
-Double-click `build_all_0.3.bat`. It finds Vivado (D:\AMDDesignTools\2026.2),
-builds `vivado\build\nextmacplus.bit`, makes `release\ZXNEXT-MacPlus v0.3.zip`, and
-copies the core to any Next SD card it finds.
+**Buttons:**
+- NMI resets the Mac.
+- Hold RESET to go back to the Next.
 
-The firmware (PicoRV32, `fw\`) is prebuilt into `fw\hex\`; rebuild it with
-`make` (clang + ld.lld) and copy `fw\build\fw_*.hex` there.
+## Credits
 
-## Layout
-
-- `rtl\` MiSTer's MacPlus sources (fx68k, VIA, IWM, SCSI, SCC, video)
-- `next\` the Next side: `macnext_top.v`, `macnext_core.v` (MacPlus.sv's
-  wiring), `video_mac.v`, `host_soc.v`, `clocks_mac.v`, the shared HDMI
-- `fw\` the control firmware: menu, ROM loader, disk images (FatFs)
-- `vivado\` build script and pins
+- Ported to the ZX Spectrum Next by **Tyke** (Retro Port Lab)
+- MacPlus core for MiSTer by Sorgelig and the MiSTer contributors, based on Plus Too by Steve Chamberlin
+- 68000 CPU (fx68k) by Jorge Cwik
+- FatFs by ChaN
+- PicoRV32 by Claire Xenia Wolf
+- HDMI transmitter from hdl-util/hdmi by Sameer Puri
 
 Licence: GPL v3.
