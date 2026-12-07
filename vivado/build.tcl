@@ -41,7 +41,9 @@ read_vhdl $rtl/via6522.vhd
 read_verilog -sv [list \
 	$rtl/fx68k/fx68k.sv $rtl/fx68k/fx68kAlu.sv $rtl/fx68k/uaddrPla.sv \
 	$rtl/dataController_top.sv $rtl/ncr5380.sv $rtl/cd_audio.sv $rtl/ps2_kbd.sv $rtl/adb.sv ]
-read_verilog [list \
+# (read as SystemVerilog, as MiSTer's Quartus project does: these files use
+# SystemVerilog forms such as reg x[20] and declarations in unnamed blocks)
+read_verilog -sv [list \
 	$rtl/addrController_top.v $rtl/addrDecoder.v $rtl/cpu_wait.v $rtl/videoTimer.v $rtl/videoShifter.v \
 	$rtl/iwm.v $rtl/floppy.v $rtl/floppy_cache.v $rtl/floppy_sd_writer.v \
 	$rtl/floppy_track_decoder.v $rtl/floppy_track_encoder.v $rtl/floppy_write_committer.v \
@@ -51,7 +53,7 @@ read_verilog [list \
 
 # ---- the Next side
 read_verilog -sv [list $root/next/macnext_core.v]
-read_verilog [list \
+read_verilog -sv [list \
 	$root/next/macnext_top.v \
 	$root/next/clocks_mac.v \
 	$root/next/video_mac.v \
