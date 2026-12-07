@@ -14,4 +14,7 @@ They can be in any folder on the card; the menu remembers them.
 Menu: F12 on a PS/2 keyboard, EXTEND+ENTER on the Next's keyboard,
 or the Drive button. NMI resets the Mac; hold RESET to go back to the Next.
 
+With 4 MB of memory (Machine, Memory) the ROM is copied into the Next's
+flash, after this core, the first time each model uses it.
+
 Settings are kept in nextmacplus.cfg in this folder.

@@ -1,8 +1,12 @@
-# ZXNEXT-MacPlus v0.6.4
+# ZXNEXT-MacPlus v0.7
 
 An Apple Macintosh Plus for the ZX Spectrum Next (KS3, board Issue 5).
 
 ## What's new
+
+**v0.7**
+- 4 MB of memory for the Mac Plus, Mac SE and Mac 512Ke: Machine, then Memory. With 4 MB the Mac's ROM is kept in the Next's flash memory, in the space after this core. The first time you use 4 MB with a model, the core copies that model's ROM there from the SD card, which takes a few seconds; after that it starts straight away. With 4 MB the Mac runs a little slower in ROM code (about one wait each time it reads the ROM).
+- If 4 MB can't be used (for example the core was not installed from the Next's cores menu), the Mac starts with 1 MB and the menu says why.
 
 **v0.6.4**
 - Eject a floppy or hard disk straight from the menu: select the drive and press left. Ejecting a hard disk the Mac is using is like pulling its cable, so quit to the Finder first or reset the Mac after.
@@ -46,7 +50,7 @@ In the menu, choose a drive to pick a disk image for it. To eject a floppy or ha
 **Menu items:**
 - Floppy 1, Floppy 2, SCSI disk 6, SCSI disk 5, HD20
 - Reset the Mac
-- Machine: model, CPU speed (8 MHz real, or 16 MHz), floppy writes on or off
+- Machine: model, CPU speed (8 MHz real, or 16 MHz), floppy writes on or off, memory (1 MB or 4 MB on the Plus and SE; 512 KB or 4 MB on the 512Ke)
 - Mouse and joystick: mouse speed, joystick as mouse
 - Screen colour, scanlines (720p), HDMI 720p or 480p, HDMI sound
 - Disks at start: the last ones, or none

@@ -13,6 +13,7 @@
 #include "hw.h"
 #include "input.h"
 #include "osd.h"
+#include "flash.h"
 
 // ------------------------------------------------------------ keys to the Mac
 // which keys the Mac has been told are down (a bit per code, E0 codes in the
@@ -327,7 +328,7 @@ static void buttons_poll(void)
 	if (pressed & BTN_DRIVE) hotkey_menu = 1;
 	if (pressed & BTN_NMI)   hotkey_reset = 1;
 	if (pressed & BTN_RESET) reset_t0 = millis();
-	if ((b & BTN_RESET) && millis() - reset_t0 > 2000) MISC = MISC_REBOOT_NEXT;   // back to NextZXOS
+	if ((b & BTN_RESET) && millis() - reset_t0 > 2000) { CORE_CFG = 0; flash_play_off(); MISC = MISC_REBOOT_NEXT; }   // back to NextZXOS (the Mac held and the flash taking commands again first)
 	if ((btn_prev & BTN_RESET) && !(b & BTN_RESET)) hotkey_reset = 1;
 	btn_prev = b;
 }

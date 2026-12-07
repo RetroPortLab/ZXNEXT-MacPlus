@@ -2,7 +2,7 @@
 // Top level for the board Issue 5 (KS3: XC7A35T-CSG324, 4 MB SRAM, 8-bit per
 // channel VGA via ADV7125 + 74ALVC574).  Pinout as AmigaNext and NEXTMegaCD.
 //
-//   Macintosh Plus (also SE, 512Ke, 512K, 128K): 68000, 1 MB, the ROM, two
+//   Macintosh Plus (also SE, 512Ke, 512K, 128K): 68000, 1 or 4 MB, the ROM, two
 //   floppy drives, two SCSI disks and an HD20 from images on the SD card
 //   1280x720p or 720x480p 60 Hz on HDMI (with sound), VGA (480p), analogue
 //   sound; PS/2 keyboard and mouse, the Next's keyboard, a joystick as the
@@ -75,6 +75,8 @@ module macnext_top
 	output        esp_tx_o,
 	output        esp_cts_n_o,
 	output        bus_int_n_o,
+
+	// the configuration flash (0.7: the ROM, with 4 MB of RAM)
 	output        flash_cs_n_o,
 	inout   [3:0] flash_d_io        // D00 (MOSI), D01 (MISO), D02, D03
 );
@@ -83,9 +85,29 @@ assign audioint_o   = 1'b0;
 assign esp_tx_o     = 1'b1;
 assign esp_cts_n_o  = 1'b1;
 assign bus_int_n_o  = 1'b1;
-// the configuration flash is not used: deselected, its lines left alone
-assign flash_cs_n_o = 1'b1;
-assign flash_d_io   = 4'bzzzz;
+// The configuration flash (0.7, as NEXTSNES): plain SPI (the firmware's ID,
+// reads, and writing the ROMs in) is D0 out, D1 in, D2 and D3 left to their
+// pull-ups; quad reads (flash_qread.v, the Mac's ROM with 4 MB) use all four
+// both ways.
+wire        flash_cs_n, flash_sel;
+wire        clk_fl, fq_mode, fq_cs_n, fq_sck;
+wire  [3:0] fq_oe, fq_do;
+assign flash_cs_n_o  = fq_mode ? fq_cs_n : flash_cs_n;
+assign flash_d_io[0] = fq_mode ? (fq_oe[0] ? fq_do[0] : 1'bz) : sd_mosi_o;
+assign flash_d_io[1] = (fq_mode & fq_oe[1]) ? fq_do[1] : 1'bz;
+assign flash_d_io[2] = (fq_mode & fq_oe[2]) ? fq_do[2] : 1'bz;
+assign flash_d_io[3] = (fq_mode & fq_oe[3]) ? fq_do[3] : 1'bz;
+
+// the flash clock is the FPGA's CCLK pin, reached through STARTUPE2; it only
+// runs while the firmware has the flash selected (SPI_CTRL bit 2), or
+// during a quad read
+STARTUPE2 #(.PROG_USR("FALSE"), .SIM_CCLK_FREQ(0.0)) startup
+(
+	.CFGCLK(), .CFGMCLK(), .EOS(), .PREQ(),
+	.CLK(1'b0), .GSR(1'b0), .GTS(1'b0), .KEYCLEARB(1'b1), .PACK(1'b0),
+	.USRCCLKO(fq_mode ? fq_sck : (sd_sclk_o & flash_sel)), .USRCCLKTS(1'b0),
+	.USRDONEO(1'b1), .USRDONETS(1'b1)
+);
 
 // ------------------------------------------------------------------ clocks
 wire  [7:0] misc;
@@ -101,6 +123,7 @@ clocks_mac clocks
 	.clk_ph  (clk_ph),
 	.clk_vid (clk_vid),
 	.clk_vid5(clk_vid5),
+	.clk_fl  (clk_fl),
 	.locked  (locked)
 );
 
@@ -171,7 +194,17 @@ macnext_core core
 	.pcm_r       (pcm_r),
 	.pcm_ce      (pcm_ce),
 	.misc        (misc),
-	.video_cfg   (video_cfg)
+	.video_cfg   (video_cfg),
+	.flash_cs_n  (flash_cs_n),
+	.flash_sel   (flash_sel),
+	.flash_miso  (flash_d_io[1]),
+	.clk_fl      (clk_fl),
+	.fq_mode     (fq_mode),
+	.fq_cs_n     (fq_cs_n),
+	.fq_sck      (fq_sck),
+	.fq_oe       (fq_oe),
+	.fq_do       (fq_do),
+	.fq_di       (flash_d_io)
 );
 
 // ------------------------------------------------------------------ video: 720p / 480p for HDMI, 480p VGA

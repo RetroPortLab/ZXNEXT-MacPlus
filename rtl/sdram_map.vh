@@ -4,11 +4,12 @@
 // regions out in a 32 MB SDRAM); the names are kept so the MiSTer sources
 // that include it build unchanged.
 //
-//   0x000000  Mac RAM, 1 MB (the Next has no room for the 4 MB option)
-//   0x080000  floppy images: internal drive at byte 0, external at byte
-//             0x0D0000 (each up to 800K)
-//   0x150000  boot ROMs, a slot every 512 KB: 0 Plus (128K), 1 SE (256K),
-//             2 the 64K ROM of the 128K and 512K
+//   0x000000  Mac RAM, 1 MB; or all 4 MB (0.7: the 4 MB option, with the
+//             ROM read from the configuration flash instead, flash_qread.v)
+//   0x080000  (floppy images until 0.5: no longer used, they are streamed
+//             from the card through floppy_cache.v)
+//   0x150000  boot ROMs (1 MB or less), a slot every 512 KB: 0 Plus (128K),
+//             1 SE (256K), 2 the 64K ROM of the 128K and 512K
 //
 `ifndef SDRAM_MAP_VH
 `define SDRAM_MAP_VH

@@ -26,6 +26,14 @@ set_clock_groups -logically_exclusive \
   -group [get_clocks -of_objects [get_pins {clocks/pllv/CLKOUT0 clocks/pllv/CLKOUT1 clocks/pllv/CLKOUT2}]] \
   -group [get_clocks -of_objects [get_pins {clocks/pll/CLKOUT0 clocks/pll/CLKOUT1}]]
 
+# The flash's quad-read clock (82.5 MHz, pll CLKOUT2; 0.7, as NEXTSNES) is
+# treated as not related to clk_sys.  They meet through toggle synchronisers
+# (a ROM read starting, its word there), and the address and the word cross
+# beside them without one: each is still for at least two clocks of the
+# side that takes it by then, so the paths are only bounded.
+set_max_delay -datapath_only 18.0 -from [get_clocks -of_objects [get_pins clocks/mmcm/CLKOUT0]] -to [get_clocks -of_objects [get_pins clocks/pll/CLKOUT2]]
+set_max_delay -datapath_only 20.0 -from [get_clocks -of_objects [get_pins clocks/pll/CLKOUT2]] -to [get_clocks -of_objects [get_pins clocks/mmcm/CLKOUT0]]
+
 # asynchronous inputs and slow outputs; the SRAM gets two clocks (64 ns)
 # per access edge from the controller's state machine
 set_false_path -from [get_ports {btn_* joyp* keyb_col_i* ps2_* sd_miso_i flash_d_io*}]

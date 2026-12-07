@@ -6,7 +6,7 @@ module mac_model
 (
 	// Latched at reset by MacPlus.sv; the model cannot change mid-run.
 	input      [2:0] model,
-	input            mem_big,       // OSD Memory, Plus/SE only: 0 = 1MB, 1 = 4MB
+	input            mem_big,       // OSD Memory, Plus/SE (and here 512Ke): 0 = 1MB (512Ke 512K), 1 = 4MB
 
 	output reg [1:0] configROMSize, // 0 = 64K, 1 = 128K, 2 = 256K, 3 = 512K
 	output reg [1:0] configRAMSize, // 0 = 128K, 1 = 512K, 2 = 1MB, 3 = 4MB
@@ -68,7 +68,7 @@ module mac_model
 			// A 512Ke is a Plus with 512K soldered in and no SCSI.
 			MODEL_512KE: begin
 				configROMSize = 2'b01;                    // same 128K ROM as the Plus
-				configRAMSize = 2'b01;                    // 512K, soldered
+				configRAMSize = mem_big ? 2'b11 : 2'b01;  // 512K, soldered; NEXTMacPlus 0.7: or 4MB
 				machineType   = 1'b0;
 				romSlot       = ROM_SLOT_PLUS;
 				drive800k     = 1'b1;

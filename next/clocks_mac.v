@@ -16,6 +16,9 @@
 //   pll:  27 MHz x 55 = 1485 MHz VCO
 //     clk_hd   = 1485 / 20 = 74.250 MHz   1280x720p pixel clock (CEA exact)
 //     clk_hd5  = 1485 / 4  = 371.25 MHz   720p HDMI serialiser
+//     clk_fl   = 1485 / 18 = 82.500 MHz   quad reads of the configuration
+//                flash (flash_qread.v: the ROM when the Mac has 4 MB), as
+//                NEXTSNES's
 //
 // The Mac's picture goes through a frame buffer (video_mac.v), so its
 // 60.15 Hz and the output's 60 Hz need no relation.
@@ -34,6 +37,7 @@ module clocks_mac
 	output clk_ph,
 	output clk_vid,
 	output clk_vid5,
+	output clk_fl,
 	output locked
 );
 
@@ -96,7 +100,7 @@ BUFG bfb (.I(clkfb), .O(clkfb_buf));
 BUFG b0  (.I(c0), .O(clk_sys));
 
 // ---- 720p: 74.25 MHz and five times it, in phase, from clk_pix
-wire pfb, pfb_buf, p0, p1, locked_p;
+wire pfb, pfb_buf, p0, p1, p2, locked_p;
 PLLE2_BASE #(
 	.BANDWIDTH      ("OPTIMIZED"),
 	.CLKIN1_PERIOD  (37.037),
@@ -104,6 +108,7 @@ PLLE2_BASE #(
 	.CLKFBOUT_MULT  (55),        // VCO 1485 MHz
 	.CLKOUT0_DIVIDE (20),        // 74.250 MHz
 	.CLKOUT1_DIVIDE (4),         // 371.25 MHz
+	.CLKOUT2_DIVIDE (18),        // 82.500 MHz: clk_fl
 	.STARTUP_WAIT   ("FALSE")
 ) pll (
 	.CLKIN1  (clk_pix),
@@ -111,12 +116,14 @@ PLLE2_BASE #(
 	.CLKFBOUT(pfb),
 	.CLKOUT0 (p0),
 	.CLKOUT1 (p1),
-	.CLKOUT2 (), .CLKOUT3 (), .CLKOUT4 (), .CLKOUT5 (),
+	.CLKOUT2 (p2),
+	.CLKOUT3 (), .CLKOUT4 (), .CLKOUT5 (),
 	.LOCKED  (locked_p),
 	.PWRDWN  (1'b0),
 	.RST     (~locked_v)
 );
 BUFG bpfb (.I(pfb), .O(pfb_buf));
+BUFG bfl  (.I(p2), .O(clk_fl));
 
 // the output clocks: 480p or 720p
 BUFGMUX_CTRL mvid  (.I0(v0), .I1(p0), .S(sel720), .O(clk_vid));

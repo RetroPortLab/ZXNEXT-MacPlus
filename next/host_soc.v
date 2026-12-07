@@ -37,6 +37,9 @@
 //   0x27 W  the image's size in bytes (0 = none)
 //   0x28 R  the drives' state (core_status3)
 //   0x29 W  the Mac's clock: Unix seconds
+// The configuration flash's quad reads (0.7, flash_qread.v; NEXTSNES's
+// "Akiko" registers):
+//   0x13 W  AK_CS    0x14 W/R  AK_DATA (a read steps on)    0x15 R  AK_STATUS
 //
 // GPL-3.0
 
@@ -107,7 +110,15 @@ module host_soc #(
 	input      [95:0] buff_din,      // 16 bits a slot
 	output reg  [5:0] img_mounted = 0,
 	output reg [31:0] img_size = 0,
-	output reg        img_readonly = 0
+	output reg        img_readonly = 0,
+
+	// the flash's quad reads (flash_qread.v)
+	output reg  [3:0] ak_cs = 0,
+	output reg        ak_wr = 0,
+	output reg        ak_rd = 0,
+	output reg [15:0] ak_din = 0,
+	input      [15:0] ak_dout,
+	input       [6:0] ak_status
 );
 
 // ---------------------------------------------------------------- CPU
@@ -258,6 +269,8 @@ always @(posedge clk) begin
 	if (dl_ack_t != dl_ack_d) dl_addr <= dl_addr + 21'd1;
 	io_strobe <= 0;
 	buff_wr   <= 0;
+	ak_wr     <= 0;
+	ak_rd     <= 0;
 	img_mounted <= 0;
 	if (buff_step) begin buff_addr <= buff_addr + 8'd1; buff_step <= 0; end
 
@@ -354,6 +367,8 @@ always @(posedge clk) begin
 				6'h26: begin img_readonly <= mem_wdata[8]; img_mounted <= 6'd1 << mem_wdata[2:0]; end
 				6'h27: img_size <= mem_wdata;
 				6'h29: timestamp <= {~timestamp[32], mem_wdata};
+				6'h13: ak_cs <= mem_wdata[3:0];
+				6'h14: begin ak_din <= mem_wdata[15:0]; ak_wr <= 1; end
 				default: ;
 			endcase
 			io_ack <= 1;
@@ -386,6 +401,8 @@ always @(posedge clk) begin
 				6'h24: mem_rdata_io <= lba_sel;
 				6'h25: begin mem_rdata_io <= {16'd0, din_sel}; buff_step <= 1; end
 				6'h28: mem_rdata_io <= core_status3;
+				6'h14: begin mem_rdata_io <= {16'd0, ak_dout}; ak_rd <= 1; end
+				6'h15: mem_rdata_io <= {25'd0, ak_status};
 				default: mem_rdata_io <= 32'd0;
 			endcase
 			io_ack <= 1;

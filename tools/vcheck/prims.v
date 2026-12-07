@@ -10,6 +10,9 @@
   (output Q, input C, input CE, input D1, input D2, input R, input S); endmodule
 (* blackbox *) module ICAPE2 #(parameter ICAP_WIDTH="X32", parameter DEVICE_ID=0, parameter SIM_CFG_FILE_NAME="NONE")
   (input CLK, input CSIB, input RDWRB, input [31:0] I, output [31:0] O); endmodule
+(* blackbox *) module STARTUPE2 #(parameter PROG_USR="FALSE", parameter real SIM_CCLK_FREQ=0.0)
+  (output CFGCLK, output CFGMCLK, output EOS, output PREQ, input CLK, input GSR, input GTS, input KEYCLEARB, input PACK,
+   input USRCCLKO, input USRCCLKTS, input USRDONEO, input USRDONETS); endmodule
 (* blackbox *) module PLLE2_BASE #(parameter BANDWIDTH="OPTIMIZED", parameter real CLKIN1_PERIOD=0.0, parameter DIVCLK_DIVIDE=1,
   parameter CLKFBOUT_MULT=5, parameter real CLKFBOUT_PHASE=0.0,
   parameter CLKOUT0_DIVIDE=1, parameter CLKOUT1_DIVIDE=1, parameter CLKOUT2_DIVIDE=1, parameter CLKOUT3_DIVIDE=1, parameter CLKOUT4_DIVIDE=1, parameter CLKOUT5_DIVIDE=1,

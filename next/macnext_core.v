@@ -5,8 +5,9 @@
 //
 //   - the 68000 only (fx68k); MiSTer's 68010/68020 choice (TG68K) is left
 //     out for room
-//   - 1 MB of RAM (the Next's 4 MB SRAM also holds the floppy images and the
-//     ROMs: rtl/sdram_map.vh)
+//   - up to 1 MB of RAM with the ROM in the SRAM, or 4 MB (Plus, SE,
+//     512Ke) with the whole SRAM as RAM and the ROM read from the core's
+//     slot in the Next's configuration flash (flash_qread.v; 0.7)
 //   - two SCSI disks (IDs 6 and 5) and the HD20; no CD-ROM
 //   - the SDRAM controller is replaced by the SRAM's (below), on the same
 //     bus slots
@@ -24,6 +25,8 @@
 //   [6]    floppy writes allowed
 //   [10:7] mouse speed (MacPlus.sv's OSD index)
 //   [12]   ROM download under way (the CPU reads FFFF meanwhile)
+//   [13]   4 MB, the ROM from the flash (taken at reset; the firmware has
+//          put the flash in its play mode first)
 //
 // core_status3 (register 0x28): [1:0] the floppies' motors, [3:2] their
 // activity, [5:4] a disk in (int, ext), [7:6] an image being loaded,
@@ -88,7 +91,20 @@ module macnext_core
 	output        pcm_ce,
 
 	output  [7:0] misc,
-	output [15:0] video_cfg
+	output [15:0] video_cfg,
+
+	// the configuration flash: plain SPI on the SD card's engine, or quad
+	// reads (flash_qread.v)
+	output        flash_cs_n,
+	output        flash_sel,
+	input         flash_miso,
+	input         clk_fl,
+	output        fq_mode,
+	output        fq_cs_n,
+	output        fq_sck,
+	output  [3:0] fq_oe,
+	output  [3:0] fq_do,
+	input   [3:0] fq_di
 );
 
 assign sram_ce_n = 1'b0;
@@ -128,8 +144,15 @@ always @(posedge clk_sys) begin btn_s1 <= ~buttons_n; btn_s2 <= btn_s1; end
 wire soc_sd_cs_n, soc_sd_card, soc_flash;
 assign sd_cs_n  = soc_sd_cs_n |  soc_sd_card | soc_flash;
 assign sd_cs1_n = soc_sd_cs_n | ~soc_sd_card | soc_flash;
+assign flash_cs_n = soc_sd_cs_n | ~soc_flash;
+assign flash_sel  = soc_flash;
 
-localparam FW_WORDS = 12288;    // 48 KB, 12 block RAMs (fw_a.hex ... fw_l.hex)
+wire  [3:0] ak_cs;
+wire        ak_wr, ak_rd;
+wire [15:0] ak_din, ak_dout;
+wire  [6:0] ak_status;
+
+localparam FW_WORDS = 13312;    // 52 KB, 13 block RAMs (fw_a.hex ... fw_m.hex; 0.7, was 48 KB)
 host_soc #(
 	.RAM_WORDS(FW_WORDS),
 	.MS_DIV   (31333),          // 31.3344 MHz: 31334 clocks a ms
@@ -146,7 +169,7 @@ host_soc #(
 	.sd_flash     (soc_flash),
 	.sd_sclk      (sd_sclk),
 	.sd_mosi      (sd_mosi),
-	.sd_miso      (sd_miso),
+	.sd_miso      (soc_flash ? flash_miso : sd_miso),
 	.ps2_clk_in   (ps2_clk_in),
 	.ps2_dat_in   (ps2_dat_in),
 	.ps2_clk_low  (ps2_clk_low),
@@ -182,7 +205,13 @@ host_soc #(
 	.buff_din     ({sd_buff_din[5], sd_buff_din[4], sd_buff_din[3], sd_buff_din[2], sd_buff_din[1], sd_buff_din[0]}),
 	.img_mounted  (img_mounted),
 	.img_size     (img_size32),
-	.img_readonly (img_readonly)
+	.img_readonly (img_readonly),
+	.ak_cs        (ak_cs),
+	.ak_wr        (ak_wr),
+	.ak_rd        (ak_rd),
+	.ak_din       (ak_din),
+	.ak_dout      (ak_dout),
+	.ak_status    (ak_status)
 );
 
 next_keyb keyb (.clk(clk_sys), .row_n(keyb_row_n), .col_n(keyb_col_n), .matrix(keyb_matrix));
@@ -225,7 +254,7 @@ always @(*) begin
 	endcase
 end
 
-reg       status_mem = 0;      // 1 MB: the 4 MB option has no room here
+reg       status_mem = 0;      // 4 MB, the ROM from the flash
 reg [1:0] status_cpu = 0;      // the 68000
 reg [2:0] status_model = 0;
 reg       n_reset = 0;
@@ -240,6 +269,7 @@ always @(posedge clk_sys) begin
 		else if (rst_cnt) begin
 			rst_cnt      <= rst_cnt - 1'd1;
 			status_model <= status[3:1];
+			status_mem   <= status[13];
 		end
 		else begin
 			n_reset <= 1;
@@ -380,6 +410,7 @@ wire wp_int = ~status[6] | ldr_int_readonly;
 wire wp_ext = ~status[6] | ldr_ext_readonly;
 
 wire cpu_wait_hold;
+wire rom_wait;                    // a ROM read from the flash is not done yet (below)
 
 // dtack generation in turbo mode
 reg  turbo_dtack_en, cpuBusControl_d;
@@ -395,7 +426,7 @@ always @(posedge clk_sys) begin
 end
 
 assign      _cpuVPA = (cpuFC == 3'b111) ? 1'b0 : ~(!_cpuAS && cpuAddr[23:21] == 3'b111);
-assign      _cpuDTACK = ~(!_cpuAS && cpuAddr[23:21] != 3'b111) | (status_turbo & !turbo_dtack_en) | scsi_bus_hold | cpu_wait_hold;
+assign      _cpuDTACK = ~(!_cpuAS && cpuAddr[23:21] != 3'b111) | (status_turbo & !turbo_dtack_en) | scsi_bus_hold | cpu_wait_hold | rom_wait;
 
 wire        cpu_en_p      = status_turbo ? clk16_en_p : clk8_en_p;
 wire        cpu_en_n      = status_turbo ? clk16_en_n : clk8_en_n;
@@ -851,6 +882,51 @@ always @(posedge clk_sys) begin
 end
 wire download_cycle = dio_download && dioBusControl;
 
+// ------------------------------------------------------------------ the ROM from the flash (4 MB)
+// With 4 MB the SRAM is all RAM and the ROM is read from the flash: each
+// ROM read of the 68000 starts a 16-bit read (flash_qread.v) as it begins,
+// and its DTACK is held until the word is there and the data controller has
+// latched it in one of the CPU's bus slots.  That costs a ROM read about
+// one wait state (two 8 MHz clocks); RAM and I/O are as before.
+wire        rom_rd = status_mem && !_cpuAS && selectROM && _cpuRW;
+wire        fl_tog, fl_done;
+wire [17:0] fl_a;
+wire [15:0] fl_q;
+rom_flash rf
+(
+	.clk          (clk_sys),
+	.rom_rd       (rom_rd),
+	.configROMSize(configROMSize),
+	.cpuAddr      (cpuAddr[17:1]),
+	.cpu_latch    (cpuBusControl && memoryLatch),
+	.rom_wait     (rom_wait),
+	.p_tog        (fl_tog),
+	.p_a          (fl_a),
+	.p_done       (fl_done)
+);
+
+flash_qread fq
+(
+	.clk_sys  (clk_sys),
+	.ak_cs    (ak_cs),
+	.ak_wr    (ak_wr),
+	.ak_rd    (ak_rd),
+	.ak_din   (ak_din),
+	.ak_dout  (ak_dout),
+	.ak_status(ak_status),
+	.clk_fl   (clk_fl),
+	.q_mode   (fq_mode),
+	.q_cs_n   (fq_cs_n),
+	.q_sck    (fq_sck),
+	.q_oe     (fq_oe),
+	.q_do     (fq_do),
+	.q_di     (fq_di),
+	.p_tog    (fl_tog),
+	.p_a      (fl_a),
+	.p_q      (fl_q),
+	.p_done   (fl_done)
+);
+
 // ------------------------------------------------------------------ the memory bus (MacPlus.sv's SDRAM wiring)
 wire [20:0] rom_read_addr = {1'b0, romSlot, memoryAddr[18:1]};
 
@@ -864,6 +940,7 @@ wire        mem_oe   = download_cycle ? 1'b0      : (!_ramOE || !_romOE);
 // a drive's read slot: the byte from its track cache, both halves (the drive
 // takes the low one; MiSTer's byte demux from the SDRAM did the same)
 wire [15:0] sdram_do = download_cycle ? 16'hffff :
+                       (rom_rd && cpuBusControl) ? fl_q :
                        dskSlotInt ? {cache_int_q, cache_int_q} :
                        dskSlotExt ? {cache_ext_q, cache_ext_q} : sdram_out;
 

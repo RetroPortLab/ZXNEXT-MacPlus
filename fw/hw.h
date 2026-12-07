@@ -12,7 +12,7 @@
 #define HOST_OSD  4
 #define HOST_DATA   REG(0x01)   // write: an OSD byte/word
 #define SPI_DATA    REG(0x02)   // write: send byte; read: [8] busy, [7:0] rx
-#define SPI_CTRL    REG(0x03)   // [0] SD CS (1 = deselect), [1] card, [2] flash, [15:8] divider
+#define SPI_CTRL    REG(0x03)   // [0] SD CS (1 = deselect), [1] card, [2] flash (CS, clock and MISO), [15:8] divider
 #define PS2_KBD     REG(0x04)   // read: [8] valid, [7:0] byte (pops)
 #define PS2_MOUSE   REG(0x05)
 #define KEYB_LO     REG(0x06)   // Next membrane matrix bits 0..31
@@ -26,6 +26,9 @@
 #define DL_DATA     REG(0x10)   // ROM download: a word there (the address steps)
 #define DL_BUSY     REG(0x11)
 #define POST        REG(0x12)   // status code
+#define AK_CS       REG(0x13)   // flash quad reads (next/flash_qread.v): [0] on, [1] no command, [2] continuous, [3] play
+#define AK_DATA     REG(0x14)   // write: the address, high word then low; read: the samples
+#define AK_STATUS   REG(0x15)   // [0] busy
 #define SPI_BURST   REG(0x18)   // write: receive N bytes (0xFF out); read: next 32-bit word, first byte in [7:0]
 #define JOY_RAW     REG(0x1A)
 #define VIDEO       REG(0x1B)   // [1:0] scanlines, [3:2] tint, [14] 720p
@@ -54,6 +57,7 @@
 #define CC_FDWRITE   (1u << 6)
 #define CC_MOUSE(x)  ((uint32_t)(x) << 7)
 #define CC_DOWNLOAD  (1u << 12)
+#define CC_MEM4      (1u << 13)  // 4 MB, the ROM read from the flash
 
 static inline uint32_t millis(void) { return MS_TIMER; }
 void delay_ms(uint32_t ms);

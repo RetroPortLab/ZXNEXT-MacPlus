@@ -1,5 +1,6 @@
 // NEXTMacPlus control firmware: loads the Mac's ROM from the SD card into
-// the SRAM, starts the Mac, serves its floppy, SCSI and HD20 disk images
+// the SRAM (or, with 4 MB of RAM, into the configuration flash: flash.c),
+// starts the Mac, serves its floppy, SCSI and HD20 disk images
 // (disks.c), and runs the OSD menu.  (NEXTMegaCD's firmware, made over for
 // the Mac: its menu, settings file and file list are the same.)
 //
@@ -11,8 +12,9 @@
 #include "input.h"
 #include "fatfs/ff.h"
 #include "disks.h"
+#include "flash.h"
 
-#define VERSION "NEXTMacPlus 0.6.4"
+#define VERSION "NEXTMacPlus 0.7"
 #define MACHINE "Mac Plus"
 
 // SRAM (word addresses: rtl/sdram_map.vh)
@@ -22,7 +24,7 @@
 // Drives: 0: and 1: are the first FAT32 or exFAT partition of SD0 (the card the
 // Next boots from) and SD1; 2: and 3: are SD0's partitions 2 and 3, 4: and 5:
 // SD1's (AmigaNext's layout, two partitions a card fewer: each drive costs
-// 848 bytes of the control CPU's 48 KB).
+// 848 bytes of the control CPU's 52 KB).
 PARTITION VolToPart[FF_VOLUMES] = { {0,0}, {1,0}, {0,2}, {0,3}, {1,2}, {1,3} };
 static FATFS fs[FF_VOLUMES];
 static int sd_mounted;
@@ -48,6 +50,7 @@ static uint8_t scanlines;
 static uint8_t hdmi720 = 1;
 static uint8_t hdmi_audio = 1;
 static uint8_t autoload = 1;
+static uint8_t mem4;             // 4 MB (Plus, SE, 512Ke): the ROM from the flash
 
 static int running;
 static char status_msg[34];
@@ -62,6 +65,7 @@ static const char *const slot_key[D_SLOTS] = { "scsi6", "scsi5", "floppy1", "flo
 static const struct { const char *key; uint8_t *v; uint8_t max; } cfg_num[] = {
 	{ "turbo", &turbo, 1 }, { "floppy_write", &fdwrite, 1 }, { "mouse_speed", &mspeed, 15 }, { "joystick_mouse", &joymouse, 1 },
 	{ "tint", &tint, 3 }, { "scanlines", &scanlines, 3 }, { "hdmi_audio", &hdmi_audio, 1 }, { "autoload", &autoload, 1 },
+	{ "memory_4mb", &mem4, 1 },
 };
 #define CFG_NUMS (sizeof(cfg_num) / sizeof(cfg_num[0]))
 
@@ -116,7 +120,7 @@ static void set_video(void)
 
 static void core_write(void)
 {
-	uint32_t c = cfg_shadow & (CC_RUN | CC_DOWNLOAD);
+	uint32_t c = cfg_shadow & (CC_RUN | CC_DOWNLOAD | CC_MEM4);
 	c |= CC_MODEL(model) | CC_MOUSE(mspeed & 15);
 	if (turbo)   c |= CC_TURBO;
 	if (fdwrite) c |= CC_FDWRITE;
@@ -125,6 +129,18 @@ static void core_write(void)
 }
 
 // ------------------------------------------------------------ the ROM
+static int can_4mb(void) { return model == MODEL_PLUS || model == MODEL_SE || model == MODEL_512KE; }
+static void menu_open(void);
+static void draw_footer(const char *text, int warn);
+static void flash_progress(const char *t)
+{
+	if (!osd_visible()) menu_open();
+	draw_footer(t, 0);
+	osd_update();
+}
+
+// the ROM into the SRAM (CC_DOWNLOAD set), or with 4 MB into the flash; with
+// 4 MB and the flash not usable, the Mac starts with 1 MB and the menu says why
 static int rom_load(void)
 {
 	FIL fl; UINT n;
@@ -133,6 +149,23 @@ static int rom_load(void)
 	snprintf_(name, sizeof(name), "/macplus/boot%d.rom", slot);
 	if (f_open(&fl, name, FA_READ) != FR_OK) { snprintf_(status_msg, sizeof(status_msg), "Put boot%d.rom in /macplus", slot); return 0; }
 	uint32_t want = rom_size[slot], a = 0;
+	cfg_shadow &= ~CC_MEM4;
+	flash_play_off();
+	if (mem4 && can_4mb()) {
+		const char *why;
+		if (f_size(&fl) < want) { f_close(&fl); snprintf_(status_msg, sizeof(status_msg), "boot%d.rom is too short", slot); return 0; }
+		if (flash_rom(&fl, slot, want, &why, flash_progress)) {
+			f_close(&fl);
+			cfg_shadow |= CC_MEM4;
+			printf_("rom: boot%d.rom from the flash, 4 MB\n", slot);
+			return 1;
+		}
+		printf_("rom: %s\n", why);
+		strlcpy_(status_msg, why, sizeof(status_msg));
+		mem4 = 0;                       // (the menu shows 1 MB, and why)
+		f_lseek(&fl, 0);
+		flash_play_off();
+	}
 	DL_ADDR = ROM_SLOT(slot);
 	while (a < want) {
 		if (f_read(&fl, scratch, 2048, &n) != FR_OK || !n) break;
@@ -388,11 +421,12 @@ static void draw_menu(void)
 		osd_item(1 + HI_MODEL,   IC_MACHINE, "Model", model_names[model], menu_sel == HI_MODEL, 1);
 		osd_item(1 + HI_SPEED,   IC_CPU, "CPU speed", turbo ? "16 MHz" : "8 MHz (real)", menu_sel == HI_SPEED, 1);
 		osd_item(1 + HI_FDWRITE, IC_FLOPPY, "Floppy writes", fdwrite ? "allowed" : "off (protected)", menu_sel == HI_FDWRITE, 1);
-		osd_item(1 + HI_MEM,     IC_RAM, "Memory", model == MODEL_128K ? "128 KB" : (model == MODEL_512K || model == MODEL_512KE) ? "512 KB" : "1 MB", 0, 0);
-		osd_style(1 + HI_MEM, ST_DIM);
+		osd_item(1 + HI_MEM,     IC_RAM, "Memory", (mem4 && can_4mb()) ? "4 MB" : model == MODEL_128K ? "128 KB" : (model == MODEL_512K || model == MODEL_512KE) ? "512 KB" : "1 MB", menu_sel == HI_MEM, can_4mb());
+		if (!can_4mb()) osd_style(1 + HI_MEM, ST_DIM);
 		osd_item(1 + HI_BACK,    IC_EXIT, "Back", 0, menu_sel == HI_BACK, 0);
 		osd_rule(1 + HI_MEM);
-		draw_footer(menu_sel == HI_MODEL ? "Restarts the Mac" : menu_sel == HI_BACK ? "Enter select   Esc back" : "\x1e \x1f change   Esc back", 0);
+		if (status_msg[0]) draw_footer(status_msg, 1);
+		else draw_footer(menu_sel == HI_MODEL || menu_sel == HI_MEM ? "Restarts the Mac" : menu_sel == HI_BACK ? "Enter select   Esc back" : "\x1e \x1f change   Esc back", 0);
 	}
 	else if (menu_mode == M_INPUT) {
 		draw_title("Mouse and joystick");
@@ -494,8 +528,8 @@ static __attribute__((noinline)) void menu_key(int k)
 	else if (menu_mode == M_MACH) {
 		int d = k == MK_LEFT ? -1 : 1;
 		switch (k) {
-		case MK_UP:   menu_sel = (menu_sel + MACH_ITEMS - 1) % MACH_ITEMS; if (menu_sel == HI_MEM) menu_sel--; break;
-		case MK_DOWN: menu_sel = (menu_sel + 1) % MACH_ITEMS; if (menu_sel == HI_MEM) menu_sel++; break;
+		case MK_UP:   menu_sel = (menu_sel + MACH_ITEMS - 1) % MACH_ITEMS; if (menu_sel == HI_MEM && !can_4mb()) menu_sel--; break;
+		case MK_DOWN: menu_sel = (menu_sel + 1) % MACH_ITEMS; if (menu_sel == HI_MEM && !can_4mb()) menu_sel++; break;
 		case MK_ESC: case MK_BACK: menu_mode = M_MAIN; menu_sel = MI_MACH; break;
 		case MK_LEFT: case MK_RIGHT: case MK_ENTER:
 			if (menu_sel == HI_MODEL) {
@@ -506,6 +540,12 @@ static __attribute__((noinline)) void menu_key(int k)
 			}
 			else if (menu_sel == HI_SPEED)   { turbo = !turbo; core_write(); cfg_save(); }
 			else if (menu_sel == HI_FDWRITE) { fdwrite = !fdwrite; core_write(); cfg_save(); }
+			else if (menu_sel == HI_MEM) {
+				mem4 = !mem4;
+				draw_footer("Starting...", 0); osd_update();
+				mac_start();
+				cfg_save();
+			}
 			else if (k == MK_ENTER) { menu_mode = M_MAIN; menu_sel = MI_MACH; }
 			break;
 		}
@@ -651,7 +691,7 @@ int main(void)
 	core_write();
 
 	int ok = sd_mounted && mac_start();
-	if (!ok) menu_open();
+	if (!ok || status_msg[0]) menu_open();   // (and when 4 MB could not be had: the menu says why)
 
 	uint32_t disk_seen = 0;
 	for (;;) {
