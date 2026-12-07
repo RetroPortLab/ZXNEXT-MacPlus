@@ -4,15 +4,15 @@ rem NEXTMacPlus (KS3): builds the core in a fresh Vivado, then copies the
 rem bitstream to any Next SD card it finds (TBBLUE.FW or \machines), into
 rem \machines\macplus (made if missing, with its core.cfg and core.nxi), and
 rem makes \macplus for the ROMs and the disk images.
-rem This file is named for the version (build_all_0.1.bat now) and is renamed
+rem This file is named for the version (build_all_0.2.bat now) and is renamed
 rem with every one.
 rem It also makes a release named after the version in fw\main.c:
-rem release\NEXTMacPlus_0.1\ (the files as they go on the SD card) and
-rem release\NEXTMacPlus_0.1.zip.
+rem release\NEXTMacPlus_0.2\ (the files as they go on the SD card) and
+rem release\NEXTMacPlus_0.2.zip.
 rem Vivado's output goes to vivado\build\vivado.log too.
 rem If the build fails, vivado\build\utilization_synth_hier.rpt says how
 rem big each part came out (it is written before placing).
-rem Made by Claude for Mike's Retro Port Lab builds.
+rem Made by Claude for Tyke's Retro Port Lab builds.
 cd /d "%~dp0vivado"
 
 rem ---- find Vivado (PATH first, then the usual install folders)
@@ -28,7 +28,7 @@ if not defined VIV (
 )
 echo Vivado: !VIV!
 
-rem ---- the release name: VERSION in fw\main.c ("NEXTMacPlus 0.1" -> NEXTMacPlus_0.1)
+rem ---- the release name: VERSION in fw\main.c ("NEXTMacPlus 0.2" -> NEXTMacPlus_0.2)
 set REL=
 for /f tokens^=2^ delims^=^" %%V in ('findstr /c:"#define VERSION " "..\fw\main.c"') do set "REL=%%V"
 if not defined REL set "REL=NEXTMacPlus"
