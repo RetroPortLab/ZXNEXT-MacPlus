@@ -465,3 +465,4 @@ module rxuart(i_clk, i_reset, i_setup, i_uart_rx, o_wr, o_data, o_break,
 endmodule
 
 
+`default_nettype wire

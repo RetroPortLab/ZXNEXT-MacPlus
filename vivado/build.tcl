@@ -53,7 +53,8 @@ read_verilog -sv [list \
 
 # ---- the Next side
 read_verilog -sv [list $root/next/macnext_core.v]
-read_verilog -sv [list \
+# (plain Verilog, as in NEXTSNES, whose build these Next-side files come from)
+read_verilog [list \
 	$root/next/macnext_top.v \
 	$root/next/clocks_mac.v \
 	$root/next/video_mac.v \

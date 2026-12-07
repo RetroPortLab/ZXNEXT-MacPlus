@@ -1,10 +1,10 @@
-# ZXNEXT-MacPlus v0.6.1
+# ZXNEXT-MacPlus v0.6.2
 
 An Apple Macintosh Plus for the ZX Spectrum Next (KS3, board Issue 5).
 
 ## What's new
 
-**v0.6.1**
+**v0.6.2**
 - The first release with the v0.5 changes below: v0.5 itself did not build, and this version fixes that.
 
 **v0.5**

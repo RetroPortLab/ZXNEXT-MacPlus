@@ -837,8 +837,8 @@ reg [15:0] dio_data = 0;
 reg        dio_write = 0;
 reg        ioctl_wait = 0;
 reg        dl_seen = 0;
+reg        old_cyc = 0;
 always @(posedge clk_sys) begin
-	reg old_cyc = 0;
 	dl_seen <= dl_req_t;
 	if (dl_seen != dl_req_t) begin
 		dio_data <= dl_data;
