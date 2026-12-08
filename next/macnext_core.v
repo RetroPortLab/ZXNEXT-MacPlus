@@ -234,7 +234,12 @@ assign uart_tx = soc_uart_tx;
 reg [31:0] status = 0;
 always @(posedge clk_sys) status <= core_cfg;
 wire       run          = status[0];
-wire       status_turbo = status[5];
+// 16 MHz: switched only between bus cycles (AS high) and on a clk8 phi2
+// (busPhase 1), so the 68000's phi1 and phi2 enables still alternate across
+// the switch.  0.7 switched at any clock: two phi1s in a row could leave
+// fx68k in a bad state (a crash on turning 16 MHz on while the Mac ran).
+reg        status_turbo = 0;
+always @(posedge clk_sys) if (clk8_en_n && _cpuAS) status_turbo <= status[5];
 wire       dio_download = status[12];
 
 // OSD Mouse Speed index -> host counts per Mac count (as MacPlus.sv)
