@@ -152,7 +152,7 @@ wire        ak_wr, ak_rd;
 wire [15:0] ak_din, ak_dout;
 wire  [6:0] ak_status;
 
-localparam FW_WORDS = 13312;    // 52 KB, 13 block RAMs (fw_a.hex ... fw_m.hex; 0.7, was 48 KB)
+localparam FW_WORDS = 14336;    // 56 KB, 14 block RAMs (fw_a.hex ... fw_n.hex; 0.7.3: 52 KB in 0.7, 48 KB before)
 host_soc #(
 	.RAM_WORDS(FW_WORDS),
 	.MS_DIV   (31333),          // 31.3344 MHz: 31334 clocks a ms

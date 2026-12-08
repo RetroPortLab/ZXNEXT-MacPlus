@@ -14,7 +14,7 @@
 #include "disks.h"
 #include "flash.h"
 
-#define VERSION "NEXTMacPlus 0.7.2"
+#define VERSION "NEXTMacPlus 0.7.3"
 #define MACHINE "Mac Plus"
 
 // SRAM (word addresses: rtl/sdram_map.vh)
@@ -24,7 +24,7 @@
 // Drives: 0: and 1: are the first FAT32 or exFAT partition of SD0 (the card the
 // Next boots from) and SD1; 2: and 3: are SD0's partitions 2 and 3, 4: and 5:
 // SD1's (AmigaNext's layout, two partitions a card fewer: each drive costs
-// 848 bytes of the control CPU's 52 KB).
+// 848 bytes of the control CPU's 56 KB).
 PARTITION VolToPart[FF_VOLUMES] = { {0,0}, {1,0}, {0,2}, {0,3}, {1,2}, {1,3} };
 static FATFS fs[FF_VOLUMES];
 static int sd_mounted;

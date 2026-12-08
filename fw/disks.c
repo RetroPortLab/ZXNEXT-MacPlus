@@ -17,10 +17,18 @@
 
 static FIL f[D_SLOTS];
 static uint8_t open_[D_SLOTS], ro_[D_SLOTS];
-// fast seek tables for the big images (a fragmented file that needs more
-// than the table has seeks the slow way)
+// fast seek tables for the big images (FatFs's: a file in up to 31 pieces)
 #define CLMT 64
 static DWORD clmt[3][CLMT];
+// 0.7.3: and for a file in more pieces than that, an index of its clusters:
+// every K-th cluster's number, from one walk of its chain when it is
+// mounted.  A seek then starts from the nearest entry before it and walks
+// at most K clusters, where FatFs alone walks the chain from the file's
+// start on every seek backwards (a 1 GB image in many pieces: seconds a
+// block, minutes to start the Mac, and the SCSI disk timing out).
+#define IDX 256
+static DWORD idx_cl[3][IDX];
+static DWORD idx_k[3];            // clusters an entry; 0: no index (FatFs's table is used, or a small file)
 static uint32_t blk[128];         // a block, word aligned
 
 int disk_mounted(int slot)  { return open_[slot]; }
@@ -51,7 +59,22 @@ int disk_mount(int slot, const char *path, const char **why)
 		int t = slot == D_HD20 ? 2 : slot;
 		f[slot].cltbl = clmt[t];
 		clmt[t][0] = CLMT;
-		if (f_lseek(&f[slot], CREATE_LINKMAP) != FR_OK) f[slot].cltbl = 0;
+		idx_k[t] = 0;
+		if (f_lseek(&f[slot], CREATE_LINKMAP) != FR_OK) {
+			// too many pieces: index every K-th cluster instead
+			f[slot].cltbl = 0;
+			uint32_t bcs = (uint32_t)f[slot].obj.fs->csize * 512u;
+			uint32_t ncl = (size + bcs - 1) / bcs;
+			uint32_t k = (ncl + IDX - 1) / IDX;
+			int ok = 1;
+			for (uint32_t i = 0; i < IDX && i * k < ncl && ok; i++) {
+				ok = f_lseek(&f[slot], (FSIZE_t)i * k * bcs + 1) == FR_OK;   // (+1: the cluster that holds that byte)
+				idx_cl[t][i] = f[slot].clust;
+			}
+			if (ok) idx_k[t] = k;
+			f_lseek(&f[slot], 0);
+			printf_("disk %d: in many pieces, indexed every %u clusters\n", slot, (unsigned)k);
+		}
 	}
 	open_[slot] = 1;
 	ro_[slot] = ro;
@@ -61,12 +84,36 @@ int disk_mount(int slot, const char *path, const char **why)
 	return 1;
 }
 
+// to block lba of a slot's image: from the nearest index entry before it
+// when the image has an index (FatFs then walks on from there)
+static int seek_blk(int slot, uint32_t lba)
+{
+	FIL *fp = &f[slot];
+	int t = slot == D_HD20 ? 2 : slot;
+	FSIZE_t ofs = (FSIZE_t)lba * 512u;
+	if (slot <= 1 || slot == D_HD20) {
+		uint32_t k = idx_k[t];
+		if (k && ofs > 0 && ofs <= fp->obj.objsize) {
+			uint32_t bcs = (uint32_t)fp->obj.fs->csize * 512u;
+			uint32_t i = (uint32_t)((ofs - 1) / bcs) / k;
+			FSIZE_t at = (FSIZE_t)i * k * bcs + 1;
+			uint32_t cur = (uint32_t)((fp->fptr - 1) / bcs);
+			// (from where the file is, if that is nearer: sequential reads)
+			if (!(fp->fptr > 0 && (ofs - 1) / bcs >= cur && cur >= i * k)) {
+				fp->fptr = at;
+				fp->clust = idx_cl[t][i];
+			}
+		}
+	}
+	return f_lseek(fp, ofs) == FR_OK;
+}
+
 static void serve_read(int slot)
 {
 	BLK_SEL = (uint32_t)slot;
 	uint32_t lba = BLK_LBA;
 	UINT n = 0;
-	if (!open_[slot] || f_lseek(&f[slot], lba * 512u) != FR_OK || f_read(&f[slot], blk, 512, &n) != FR_OK) n = 0;
+	if (!open_[slot] || !seek_blk(slot, lba) || f_read(&f[slot], blk, 512, &n) != FR_OK) n = 0;
 	if (n < 512) memset((uint8_t *)blk + n, 0, 512 - n);
 	BLK_SEL = (uint32_t)slot | 0x100u;
 	for (int i = 0; i < 128; i++) {
@@ -89,7 +136,7 @@ static void serve_write(int slot)
 	}
 	BLK_SEL = (uint32_t)slot;
 	UINT n;
-	if (open_[slot] && !ro_[slot] && f_lseek(&f[slot], lba * 512u) == FR_OK) {
+	if (open_[slot] && !ro_[slot] && seek_blk(slot, lba)) {
 		// (a whole, aligned block goes straight to the card: nothing else
 		// of the file changes, so there is nothing to sync)
 		f_write(&f[slot], blk, 512, &n);

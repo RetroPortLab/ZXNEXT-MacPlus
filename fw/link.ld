@@ -1,5 +1,5 @@
-/* NEXTMacPlus control CPU: 52 KB block RAM at 0 (0.7, was 48 KB) */
-MEMORY { RAM (rwx) : ORIGIN = 0x00000000, LENGTH = 52K }
+/* NEXTMacPlus control CPU: 56 KB block RAM at 0 (0.7.3; 48 KB until 0.6) */
+MEMORY { RAM (rwx) : ORIGIN = 0x00000000, LENGTH = 56K }
 SECTIONS {
 	.text : { *(.text.start) *(.text*) *(.rodata*) *(.srodata*) } > RAM
 	.data : { *(.data*) *(.sdata*) } > RAM

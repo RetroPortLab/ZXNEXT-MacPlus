@@ -8,8 +8,8 @@ CFLAGS  := $(TARGET) -Oz -ffreestanding -fno-common -fno-strict-aliasing -ffunct
            $(EXTRA) -Wall -Wno-unused-function -Wno-initializer-overrides -Wno-empty-body -I. -Ifatfs -Iinclude
 SRCS    := main.c disks.c lib.c sd.c osd.c input.c flash.c fatfs/ff.c fatfs/ffunicode.c
 B       ?= build
-# 52 KB in 13 block RAMs of 1K x 32 (fw_a.hex ... fw_m.hex; 0.7, was 48 KB)
-FWWORDS := 13312
+# 56 KB in 14 block RAMs of 1K x 32 (fw_a.hex ... fw_n.hex; 0.7.3, was 52 KB)
+FWWORDS := 14336
 LDS     := link.ld
 OBJS    := $(patsubst %.c,$(B)/%.o,$(SRCS)) $(B)/start.o
 

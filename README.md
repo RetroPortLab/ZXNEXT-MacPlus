@@ -1,8 +1,11 @@
-# ZXNEXT-MacPlus v0.7.2
+# ZXNEXT-MacPlus v0.7.3
 
 An Apple Macintosh Plus for the ZX Spectrum Next (KS3, board Issue 5).
 
 ## What's new
+
+**v0.7.3**
+- Large hard disk images (.vhd) that are stored in many pieces on the SD card now start quickly. Before, a big image could take minutes to start the Mac.
 
 **v0.7.2**
 - Fixed: the Mac would not start at 16 MHz (a Sad Mac with 0000000E), with any amount of memory.
@@ -43,7 +46,7 @@ An Apple Macintosh Plus for the ZX Spectrum Next (KS3, board Issue 5).
    - `boot2.rom`: Mac 128K / 512K ROM
 3. Put your disk images anywhere on the card:
    - floppies: `.dsk` (400K or 800K)
-   - hard disks: `.img`, `.vhd`, `.hda` or `.hdv`
+   - hard disks: `.img`, `.vhd`, `.hda` or `.hdv`. Put a hard disk image you start the Mac from on SCSI disk 6. HD20 is for HD20 images only.
 4. Choose **Mac Plus** from the Next's cores menu.
 
 SD cards can be FAT32 or exFAT. The menu's file list shows both cards, and any extra partitions on them, at the top of each card.
