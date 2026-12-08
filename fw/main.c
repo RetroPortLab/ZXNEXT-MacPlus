@@ -14,7 +14,7 @@
 #include "disks.h"
 #include "flash.h"
 
-#define VERSION "NEXTMacPlus 0.7.3"
+#define VERSION "NEXTMacPlus 0.7.4"
 #define MACHINE "Mac Plus"
 
 // SRAM (word addresses: rtl/sdram_map.vh)
@@ -414,7 +414,13 @@ static void draw_menu(void)
 		else if (disk_busy()) draw_footer("Reading the floppy...", 0);
 		else if (menu_sel >= MI_TINT && menu_sel <= MI_AUTO) draw_footer("\x1e \x1f change   Esc close", 0);
 		else if (menu_sel <= MI_HD20 && disk_mounted(item_slot[menu_sel])) draw_footer("\x1e eject   Enter change disk", 0);
-		else draw_footer("Enter select   Esc close", 0);
+		else {
+			// 0.7.4: the hard disks' work (the card's speed against the Mac's asking)
+			uint32_t kbs, busy, mb;
+			char t[34];
+			if (disk_stats(&kbs, &busy, &mb)) { snprintf_(t, sizeof(t), "HD %u KB/s  card %u%%  %u MB", (unsigned)kbs, (unsigned)busy, (unsigned)mb); draw_footer(t, 0); }
+			else draw_footer("Enter select   Esc close", 0);
+		}
 	}
 	else if (menu_mode == M_MACH) {
 		draw_title("Machine");
@@ -711,6 +717,8 @@ int main(void)
 			joy_menu_poll();
 			int k; while ((k = input_menu_key())) menu_key(k);
 			static uint32_t scroll_next;
+			static uint32_t stats_next;
+			if (menu_mode == M_MAIN && (int32_t)(millis() - stats_next) >= 0) { stats_next = millis() + 1000; draw_menu(); }
 			if (scroll_on && osd_visible() && (int32_t)(millis() - scroll_next) >= 0) {
 				scroll_next = millis() + 220;
 				scroll_t++;

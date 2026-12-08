@@ -143,14 +143,36 @@ static void serve_write(int slot)
 	}
 }
 
+// 0.7.4: how hard the hard disks work, for the menu (blocks and the
+// firmware's time serving them, over the last whole second)
+#define CLK_HZ 31334400u          // the firmware CPU runs on clk_sys
+static uint32_t st_t0, st_blk, st_cyc, st_kbs, st_busy, st_total;
+static inline uint32_t cycles(void) { uint32_t c; __asm__ volatile ("rdcycle %0" : "=r"(c)); return c; }
+
 void disk_poll(void)
 {
+	uint32_t now = millis();
+	if (now - st_t0 >= 1000) {
+		st_kbs = st_blk / 2;
+		st_busy = st_cyc / (CLK_HZ / 100);
+		if (st_busy > 100) st_busy = 100;
+		st_blk = st_cyc = 0; st_t0 = now;
+	}
 	uint32_t r = BLK_REQ;
 	if (!r) return;
 	for (int s = 0; s < D_SLOTS; s++) {
+		if (!(r & (0x101u << s))) continue;
+		uint32_t c0 = cycles();
 		if (r & (1u << s)) serve_read(s);
-		else if (r & (0x100u << s)) serve_write(s);
+		else serve_write(s);
+		if (s != D_FD1 && s != D_FD2) { st_blk++; st_total++; st_cyc += cycles() - c0; }
 	}
+}
+
+int disk_stats(uint32_t *kbs, uint32_t *busy, uint32_t *total_mb)
+{
+	*kbs = st_kbs; *busy = st_busy; *total_mb = st_total >> 11;
+	return st_total != 0;
 }
 
 int disk_busy(void) { return (DISK_STAT >> 6) & 3; }

@@ -1,8 +1,12 @@
-# ZXNEXT-MacPlus v0.7.3
+# ZXNEXT-MacPlus v0.7.4
 
 An Apple Macintosh Plus for the ZX Spectrum Next (KS3, board Issue 5).
 
 ## What's new
+
+**v0.7.4**
+- Fixed: 4 MB could not be chosen in v0.7.3 ("no room left in the flash"). The ROM now uses less of the flash. Changing the model with 4 MB now copies that model's ROM again, which takes a few seconds.
+- While a hard disk is in use, the bottom line of the main menu shows how fast it is being read and how busy the SD card is.
 
 **v0.7.3**
 - Large hard disk images (.vhd) that are stored in many pieces on the SD card now start quickly. Before, a big image could take minutes to start the Mac.

@@ -7,12 +7,13 @@
 // What is written, and where:
 //   - only in this core's own slot: the slot is found by looking for the
 //     core's bitstream (compared with /machines/macplus/core3.bit) at the
-//     slot starts, and the ROMs go in its last 512 KB, with a 4 KB sector
-//     before it holding a mark.  Each ROM has its own place there (the SE's
-//     at 0, the Plus's at 256 KB, the 64K one at 384 KB), so changing the
-//     model writes nothing once each ROM has been used;
+//     slot starts, and the ROM goes in its last 256 KB, with a 4 KB sector
+//     before it holding a mark.  0.7.4: one place for all the models (it
+//     was 512 KB, a place each, until the 0.7.3 bitstream grew past it), so
+//     changing the model rewrites it (a few seconds, once per change);
 //   - only if that area is past the end of the bitstream, and either blank
-//     (all FF) or carrying the mark (ours already);
+//     (all FF), carrying the mark (ours already) or holding a Mac ROM where
+//     0.7 to 0.7.3 put the Plus's (ours, from before the mark moved);
 //   - and next/host_soc.v refuses, in hardware, any program or erase below
 //     0x01100000, where the Next's own firmware and cores are, and any
 //     command but the ones used here.
@@ -33,10 +34,9 @@
 #define SLOT       0x220000u       // a core slot (2176 KB); this core's own is found, not assumed
 #define FLOOR      0x01100000u     // slot 8: nothing is written below it
 #define FL_SIZE    0x02000000u
-#define AREA       0x80000u        // the ROMs' place at the end of the slot
+#define AREA       0x40000u        // the ROM's place at the end of the slot (256 KB: the SE's is the biggest)
 #define CORE_BIT   "/machines/macplus/core3.bit"
 static const char mark[16] = "NEXTMacPlus ROMs";
-static const uint32_t rom_at[3] = { 0x40000u, 0x00000u, 0x60000u };   // Plus, SE, 64K (each 64 KB aligned)
 
 #define buf   (scratch + 1024)     // 512 bytes
 static uint8_t playing;
@@ -90,6 +90,19 @@ static uint32_t sum_of(FIL *f, uint32_t a, uint32_t len)
 		for (uint32_t i = 0; i < want; i++) { s1 += buf[i]; s2 += s1; }
 	}
 	return (s2 << 16) ^ s1;
+}
+
+// a Mac ROM's own checksum (its first long: the sum of its 16-bit words
+// after it) is right for a 128 KB ROM at a: the Plus ROM 0.7 to 0.7.3 left
+static int mac_rom_at(uint32_t a)
+{
+	uint32_t sum = 0, want = 0;
+	for (uint32_t o = 0; o < 0x20000; o += 512) {
+		fl_read(a + o, buf, 512);
+		for (int i = o ? 0 : 4; i < 512; i += 2) sum += (uint32_t)(buf[i] << 8 | buf[i + 1]);
+		if (!o) want = (uint32_t)buf[0] << 24 | (uint32_t)buf[1] << 16 | (uint32_t)buf[2] << 8 | buf[3];
+	}
+	return want != 0xFFFFFFFFu && sum == want;
 }
 
 static int find_sync(const uint8_t *b, int n)
@@ -153,7 +166,8 @@ int flash_rom(FIL *f, int rom, uint32_t len, const char **why, void (*progress)(
 		data = at + SLOT - AREA;
 	}
 
-	uint32_t base = data + rom_at[rom];
+	(void)rom;
+	uint32_t base = data;
 	uint32_t want = sum_of(f, 0, len);
 	*why = "ROM file could not be read";
 	if (!want) return 0;
@@ -161,7 +175,7 @@ int flash_rom(FIL *f, int rom, uint32_t len, const char **why, void (*progress)(
 		// not there yet.  The area must be ours already or blank
 		fl_read(data - 0x1000, buf, 16);
 		int ours = !memcmp(buf, mark, 16);
-		if (!ours) {
+		if (!ours && !mac_rom_at(data)) {
 			*why = "4 MB: flash area is in use";
 			for (uint32_t a = data - 0x1000; a < data + AREA; a += 512) {
 				fl_read(a, buf, 512);
