@@ -953,12 +953,18 @@ wire [15:0] sdram_do = download_cycle ? 16'hffff :
 // One access per 8 MHz bus cycle (4 clk_sys), in step with the Mac's bus
 // phases as MiSTer's sdram.v is: the request is taken a clock into the cycle
 // (all of it holds for the whole cycle), a read's data is there for the
-// cycle's last quarter, when memoryLatch takes it; a write's WE is low for a
-// clock (32 ns) with the data held a clock either side.
-//   phase 0  (bus signals settle)       -> address, OE or data driven
-//   phase 1                              -> WE low (write)
+// cycle's last quarter, when memoryLatch takes it.
+//   phase 0  (bus signals settle)       -> address; OE (read) or data driven
+//   phase 1                              -> a write's byte selects and data
+//                                           taken, WE low
 //   phase 2                              -> WE high; read data taken (64 ns)
 //   phase 3  memoryLatch                 -> bus let go
+// 0.7.2: a write's byte selects (UDS/LDS) are taken at phase 1, not 0.  At
+// 16 MHz the 68000 can start a write half a clock before a CPU slot, with
+// AS and R/W low but its data strobes not yet: taken at phase 0 the write
+// was done with no bytes selected, and lost (1 MB or 4 MB alike: the Sad
+// Mac 0000000E/0000FFFF, the memory test failing every bit).  At 8 MHz the
+// strobes are always there by phase 0.
 reg  [1:0] ph = 0;
 reg        acc_we = 0;
 reg [15:0] sram_q = 0;
@@ -971,14 +977,18 @@ always @(posedge clk_sys) begin
 			acc_we <= mem_we;
 			if (mem_we) begin
 				sram_dout <= mem_din; sram_dout_en <= 1;
-				sram_ub_n <= ~mem_ds[1]; sram_lb_n <= ~mem_ds[0];
+				sram_ub_n <= 1; sram_lb_n <= 1;
 			end
 			else begin
 				sram_ub_n <= 0; sram_lb_n <= 0;
 				sram_oe_n <= ~mem_oe;
 			end
 		end
-		2'd1: if (acc_we) sram_we_n <= 0;
+		2'd1: if (acc_we) begin
+			sram_dout <= mem_din;
+			sram_ub_n <= ~mem_ds[1]; sram_lb_n <= ~mem_ds[0];
+			sram_we_n <= 0;
+		end
 		2'd2: begin
 			sram_we_n <= 1;
 			if (!acc_we && !sram_oe_n) sram_q <= sram_din;

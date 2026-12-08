@@ -14,7 +14,7 @@
 #include "disks.h"
 #include "flash.h"
 
-#define VERSION "NEXTMacPlus 0.7.1"
+#define VERSION "NEXTMacPlus 0.7.2"
 #define MACHINE "Mac Plus"
 
 // SRAM (word addresses: rtl/sdram_map.vh)

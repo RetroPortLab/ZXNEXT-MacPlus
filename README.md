@@ -1,8 +1,12 @@
-# ZXNEXT-MacPlus v0.7.1
+# ZXNEXT-MacPlus v0.7.2
 
 An Apple Macintosh Plus for the ZX Spectrum Next (KS3, board Issue 5).
 
 ## What's new
+
+**v0.7.2**
+- Fixed: the Mac would not start at 16 MHz (a Sad Mac with 0000000E), with any amount of memory.
+- Fixed: with 4 MB, restarting from the Mac (Special, Restart) could end in a Sad Mac.
 
 **v0.7.1**
 - Fixed: switching the CPU speed to 16 MHz (or back) while the Mac was running could crash it.

@@ -23,26 +23,32 @@ module rom_flash
 
 reg       rd_d = 0;
 reg [2:0] done_s = 0;
-reg       ok = 0, lat = 0;
+reg       need = 0, mine = 0, ok = 0, lat = 0;
+// a flash read is still under way (p_done not yet back in step with p_tog)
+wire      busy = p_tog ^ done_s[2];
 // the ROM's byte offset: the address bits the ROM's size covers
 wire [17:0] off = {configROMSize == 2'b10 ? cpuAddr[17] : 1'b0,
                    configROMSize != 2'b00 ? cpuAddr[16] : 1'b0,
                    cpuAddr[15:1], 1'b0};
+// 0.7.2: a read cut short (the 68000 reset with a ROM read under way, as
+// on a restart) leaves its flash read running; the next read now waits for
+// it to finish and then starts its own, where 0.7.1 could take the old
+// read's word (and its new request was lost, the flash being busy)
 always @(posedge clk) begin
 	rd_d   <= rom_rd;
 	done_s <= {done_s[1:0], p_done};
-	if (rom_rd && !rd_d) begin
-		p_a   <= off;
-		p_tog <= ~p_tog;
-		ok    <= 0;
-		lat   <= 0;
-	end
-	else if (!rom_rd) begin
-		ok  <= 0;
-		lat <= 0;
+	if (!rom_rd) begin
+		need <= 0; mine <= 0; ok <= 0; lat <= 0;
 	end
 	else begin
-		if (done_s[2] ^ done_s[1]) ok <= 1;
+		if (!rd_d) begin need <= 1; mine <= 0; ok <= 0; lat <= 0; end
+		else if (need && !busy) begin
+			p_a   <= off;
+			p_tog <= ~p_tog;
+			need  <= 0;
+			mine  <= 1;
+		end
+		else if (mine && !busy) ok <= 1;
 		if (ok && cpu_latch) lat <= 1;
 	end
 end

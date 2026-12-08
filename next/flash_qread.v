@@ -120,6 +120,7 @@ always @(negedge clk_fl) begin
 	case (n)
 		6'd0: begin
 			q_cs_n <= 1; sck_en <= 0; q_oe <= 0; play_rd <= 0;
+			if (!ak_cs[3]) p_done <= ptog_s[2];    // (NEXTMacPlus: out of play mode no read is owed)
 			if (ak_cs[3]) begin
 				// play: chip select, the clock and the first address nibble at once
 				if (ptog_s[2] ^ ptog_s[1]) begin

@@ -57,7 +57,7 @@ rom_flash rf (.clk(clk_sys), .rom_rd(rom_rd), .configROMSize(rsize), .cpuAddr(ad
 reg [15:0] cpu_data;
 always @(posedge clk_sys) if (cpu_latch && rom_rd) cpu_data <= p_q;
 
-integer errs = 0, n, waits, maxw = 0, t0;
+integer errs = 0, n, waits, maxw = 0, t0, naborts = 0;
 reg [17:0] off;
 initial begin
 	repeat (20) @(posedge clk_sys);
@@ -69,6 +69,15 @@ initial begin
 		repeat (2 + ($urandom % 9)) @(posedge clk_sys);
 		@(negedge clk_sys);                // (inputs change between the clock's edges)
 		rsize = n < 300 ? 2 : (n < 350 ? 1 : 0);
+		// 0.7.2: now and then a read cut short (the 68000 reset mid read)
+		if ($urandom % 4 == 0) begin
+			addr = $urandom; rom_rd = 1;
+			repeat ($urandom % 14) @(posedge clk_sys);
+			@(negedge clk_sys) rom_rd = 0;
+			repeat (1 + $urandom % 3) @(posedge clk_sys);
+			@(negedge clk_sys);
+			naborts = naborts + 1;
+		end
 		addr = $urandom;
 		rom_rd = 1;
 		waits = 0;
@@ -84,7 +93,7 @@ initial begin
 		if (waits > maxw) maxw = waits;
 		rom_rd = 0;
 	end
-	$display("%0d reads, %0d wrong, longest wait %0d clocks (%0d ns)", n, errs, maxw, maxw * 32);
+	$display("%0d reads (and %0d cut short), %0d wrong, longest wait %0d clocks (%0d ns)", n, naborts, errs, maxw, maxw * 32);
 	$finish;
 end
 endmodule
