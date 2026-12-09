@@ -426,3 +426,14 @@ set_property SLEW FAST [get_ports vgaclkn_o]
 set_property PACKAGE_PIN B13 [get_ports vsync_o]
 set_property IOSTANDARD LVCMOS33 [get_ports vsync_o]
 set_property DRIVE 8 [get_ports vsync_o]
+
+# I2C to the Next's real-time clock (0.7.6; pins and settings as the SpecNext
+# zxnext_pins_issue5.xdc): open drain, the firmware bit-bangs it
+set_property PACKAGE_PIN V10 [get_ports i2c_scl_io]
+set_property IOSTANDARD LVTTL [get_ports i2c_scl_io]
+set_property DRIVE 4 [get_ports i2c_scl_io]
+set_property PULLUP true [get_ports i2c_scl_io]
+set_property PACKAGE_PIN V11 [get_ports i2c_sda_io]
+set_property IOSTANDARD LVTTL [get_ports i2c_sda_io]
+set_property DRIVE 4 [get_ports i2c_sda_io]
+set_property PULLUP true [get_ports i2c_sda_io]

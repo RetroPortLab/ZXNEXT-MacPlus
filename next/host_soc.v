@@ -37,6 +37,7 @@
 //   0x27 W  the image's size in bytes (0 = none)
 //   0x28 R  the drives' state (core_status3)
 //   0x29 W  the Mac's clock: Unix seconds
+//   0x2A W  [1:0] pull {SDA, SCL} low;  R  [1:0] {SDA, SCL}: the Next's RTC (I2C)
 // The configuration flash's quad reads (0.7, flash_qread.v; NEXTSNES's
 // "Akiko" registers):
 //   0x13 W  AK_CS    0x14 W/R  AK_DATA (a read steps on)    0x15 R  AK_STATUS
@@ -66,6 +67,8 @@ module host_soc #(
 	input             sd_miso,
 
 	// PS/2 (two channels), open drain
+	input       [1:0] i2c_in,       // 0.7.6: {SDA, SCL} of the Next's RTC (I2C, bit-banged)
+	output reg  [1:0] i2c_low = 0,  // 0x2A W: 1 pulls the line low
 	input       [1:0] ps2_clk_in,
 	input       [1:0] ps2_dat_in,
 	output reg  [1:0] ps2_clk_low = 0,
@@ -198,6 +201,10 @@ always @(*) ram_q = (bank_sel < BANKS) ? bank_q[bank_sel] : 32'd0;
 // ---------------------------------------------------------------- PS/2
 wire [7:0] ps2_byte [0:1];
 wire [1:0] ps2_stb;
+
+// the I2C lines, through a synchroniser
+reg [1:0] i2c_s0 = 2'b11, i2c_s = 2'b11;
+always @(posedge clk) begin i2c_s0 <= i2c_in; i2c_s <= i2c_s0; end
 
 ps2_rx ps2k (.clk(clk), .ps2_clk(ps2_clk_in[0]), .ps2_dat(ps2_dat_in[0]), .data(ps2_byte[0]), .strobe(ps2_stb[0]));
 ps2_rx ps2m (.clk(clk), .ps2_clk(ps2_clk_in[1]), .ps2_dat(ps2_dat_in[1]), .data(ps2_byte[1]), .strobe(ps2_stb[1]));
@@ -367,6 +374,7 @@ always @(posedge clk) begin
 				6'h26: begin img_readonly <= mem_wdata[8]; img_mounted <= 6'd1 << mem_wdata[2:0]; end
 				6'h27: img_size <= mem_wdata;
 				6'h29: timestamp <= {~timestamp[32], mem_wdata};
+				6'h2A: i2c_low <= mem_wdata[1:0];
 				6'h13: ak_cs <= mem_wdata[3:0];
 				6'h14: begin ak_din <= mem_wdata[15:0]; ak_wr <= 1; end
 				default: ;
@@ -401,6 +409,7 @@ always @(posedge clk) begin
 				6'h24: mem_rdata_io <= lba_sel;
 				6'h25: begin mem_rdata_io <= {16'd0, din_sel}; buff_step <= 1; end
 				6'h28: mem_rdata_io <= core_status3;
+				6'h2A: mem_rdata_io <= {30'd0, i2c_s};
 				6'h14: begin mem_rdata_io <= {16'd0, ak_dout}; ak_rd <= 1; end
 				6'h15: mem_rdata_io <= {25'd0, ak_status};
 				default: mem_rdata_io <= 32'd0;

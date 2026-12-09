@@ -36,6 +36,10 @@ module macnext_top
 	inout         ps2_pin2_io,      // second channel (mouse) data
 	inout         ps2_pin6_io,      // second channel (mouse) clock
 
+	// I2C: the Next's real-time clock (0.7.6: the Mac's clock is set from it)
+	inout         i2c_scl_io,
+	inout         i2c_sda_io,
+
 	// membrane keyboard
 	output  [7:0] keyb_row_o,
 	input   [6:0] keyb_col_i,
@@ -151,6 +155,9 @@ assign ps2_clk_io  = ps2_clk_low[0] ? 1'b0 : 1'bz;
 assign ps2_data_io = ps2_dat_low[0] ? 1'b0 : 1'bz;
 assign ps2_pin6_io = ps2_clk_low[1] ? 1'b0 : 1'bz;
 assign ps2_pin2_io = ps2_dat_low[1] ? 1'b0 : 1'bz;
+wire        i2c_scl_low, i2c_sda_low;
+assign i2c_scl_io = i2c_scl_low ? 1'b0 : 1'bz;
+assign i2c_sda_io = i2c_sda_low ? 1'b0 : 1'bz;
 
 macnext_core core
 (
@@ -174,6 +181,8 @@ macnext_core core
 	.ps2_dat_in  ({ps2_pin2_io, ps2_data_io}),
 	.ps2_clk_low (ps2_clk_low),
 	.ps2_dat_low (ps2_dat_low),
+	.i2c_in      ({i2c_sda_io, i2c_scl_io}),
+	.i2c_low     ({i2c_sda_low, i2c_scl_low}),
 	.keyb_row_n  (keyb_row_n),
 	.keyb_col_n  (keyb_col_i),
 	.joy_pins    ({joyp9_i, joyp6_i, joyp4_i, joyp3_i, joyp2_i, joyp1_i}),

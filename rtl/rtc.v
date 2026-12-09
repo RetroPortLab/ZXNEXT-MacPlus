@@ -22,6 +22,7 @@ reg  [31:0] secs;
 reg  [31:0] secs2;
 reg   [7:0] ram[20];
 reg  [24:0] clocktoseconds;
+reg         ts_t = 0;
 
 initial begin
 	ram[5'h00] = 8'hA8;
@@ -59,7 +60,10 @@ always @(posedge clk) begin
 	else begin
 
 		// timestamp is only sent at core load
-		if (secs==0)
+		// (NEXTMacPlus 0.7.6: and again each time the firmware sends one,
+		// bit 32 toggling: the time from the Next's RTC, after power-on)
+		ts_t <= timestamp[32];
+		if (secs==0 || ts_t != timestamp[32])
 				secs <= timestamp[31:0] + 2082844800; // difference between unix epoch and mac epoch
 
 		// we need to add one to the seconds

@@ -72,6 +72,8 @@ module macnext_core
 	output        joy_sel,
 	input   [2:0] buttons_n,
 	output        uart_tx,
+	input   [1:0] i2c_in,        // {SDA, SCL}: the Next's RTC (0.7.6)
+	output  [1:0] i2c_low,       // pulls them low (open drain)
 
 	// video (to video_mac, clk_sys)
 	output        vid_pix_en,
@@ -180,6 +182,8 @@ host_soc #(
 	.buttons      (btn_s2),
 	.joy_raw      ({12'd0, joy_r, joy_l}),
 	.uart_tx      (soc_uart_tx),
+	.i2c_in       (i2c_in),
+	.i2c_low      (i2c_low),
 	.post_code    (post_code),
 	.trap         (),
 	.misc         (misc),

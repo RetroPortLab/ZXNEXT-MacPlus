@@ -1,8 +1,11 @@
-# ZXNEXT-MacPlus v0.7.5
+# ZXNEXT-MacPlus v0.7.6
 
 An Apple Macintosh Plus for the ZX Spectrum Next (KS3, board Issue 5).
 
 ## What's new
+
+**v0.7.6**
+- The Mac's clock now starts at the time and date of the Next's own clock (set it in NextZXOS), instead of January 1970. Files saved on the Mac get the right date.
 
 **v0.7.5**
 - With 4 MB the Mac runs faster: the core keeps the parts of the ROM the Mac is using in a small fast memory, instead of reading them from the flash every time. Starting up from a hard disk is quicker.

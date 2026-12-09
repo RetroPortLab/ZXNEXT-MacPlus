@@ -13,8 +13,9 @@
 #include "fatfs/ff.h"
 #include "disks.h"
 #include "flash.h"
+#include "rtc.h"
 
-#define VERSION "NEXTMacPlus 0.7.5"
+#define VERSION "NEXTMacPlus 0.7.6"
 #define MACHINE "Mac Plus"
 
 // SRAM (word addresses: rtl/sdram_map.vh)
@@ -695,6 +696,11 @@ int main(void)
 	if (!autoload) for (int s = 0; s < D_SLOTS; s++) disk_path[s][0] = 0;
 	set_video();
 	core_write();
+
+	// the Mac's clock: from the Next's (else it starts at 1970)
+	uint32_t now;
+	if (rtc_read(&now)) { MAC_TIME = now; printf_("rtc: %u\n", now); }
+	else printf_("rtc: none\n");
 
 	int ok = sd_mounted && mac_start();
 	if (!ok || status_msg[0]) menu_open();   // (and when 4 MB could not be had: the menu says why)

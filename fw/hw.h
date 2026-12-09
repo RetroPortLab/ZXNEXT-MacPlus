@@ -44,7 +44,8 @@
 #define IMG_MOUNT   REG(0x26)   // [2:0] slot, [8] read only (size first)
 #define IMG_SIZE    REG(0x27)
 #define DISK_STAT   REG(0x28)   // [1:0] motors, [3:2] activity, [5:4] disk in, [7:6] loading, [9:8] writing back
-#define MAC_TIME    REG(0x29)
+#define MAC_TIME    REG(0x29)   // seconds since 1970 (the Mac adds its 1904 epoch)
+#define I2C         REG(0x2A)   // write [1:0] pull {SDA, SCL} low; read [1:0] {SDA, SCL}
 
 #define BTN_DRIVE  (1u << 16)   // "Drive" / DivMMC button
 #define BTN_NMI    (1u << 17)   // NMI / Multiface button
