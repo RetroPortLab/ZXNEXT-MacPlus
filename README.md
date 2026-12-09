@@ -1,8 +1,11 @@
-# ZXNEXT-MacPlus v0.7.4
+# ZXNEXT-MacPlus v0.7.5
 
 An Apple Macintosh Plus for the ZX Spectrum Next (KS3, board Issue 5).
 
 ## What's new
+
+**v0.7.5**
+- With 4 MB the Mac runs faster: the core keeps the parts of the ROM the Mac is using in a small fast memory, instead of reading them from the flash every time. Starting up from a hard disk is quicker.
 
 **v0.7.4**
 - Fixed: 4 MB could not be chosen in v0.7.3 ("no room left in the flash"). The ROM now uses less of the flash. Changing the model with 4 MB now copies that model's ROM again, which takes a few seconds.
@@ -19,7 +22,7 @@ An Apple Macintosh Plus for the ZX Spectrum Next (KS3, board Issue 5).
 - Fixed: switching the CPU speed to 16 MHz (or back) while the Mac was running could crash it.
 
 **v0.7**
-- 4 MB of memory for the Mac Plus, Mac SE and Mac 512Ke: Machine, then Memory. With 4 MB the Mac's ROM is kept in the Next's flash memory, in the space after this core. The first time you use 4 MB with a model, the core copies that model's ROM there from the SD card, which takes a few seconds; after that it starts straight away. With 4 MB the Mac runs a little slower in ROM code (about one wait each time it reads the ROM).
+- 4 MB of memory for the Mac Plus, Mac SE and Mac 512Ke: Machine, then Memory. With 4 MB the Mac's ROM is kept in the Next's flash memory, in the space after this core. The first time you use 4 MB with a model, the core copies that model's ROM there from the SD card, which takes a few seconds; after that it starts straight away. With 4 MB the Mac runs a little slower in ROM code, which is read from the flash.
 - If 4 MB can't be used (for example the core was not installed from the Next's cores menu), the Mac starts with 1 MB and the menu says why.
 
 **v0.6.4**

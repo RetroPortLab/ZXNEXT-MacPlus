@@ -52,12 +52,19 @@ reg        rom_rd = 0;
 reg [17:1] addr = 0;
 reg  [1:0] rsize = 2;
 wire       rom_wait;
+wire [15:0] rq;
+reg        clear = 1;
 rom_flash rf (.clk(clk_sys), .rom_rd(rom_rd), .configROMSize(rsize), .cpuAddr(addr), .cpu_latch(cpu_latch),
-	.rom_wait(rom_wait), .p_tog(p_tog), .p_a(p_a), .p_done(p_done));
+	.rom_wait(rom_wait), .clear(clear), .fl_q(p_q), .q(rq), .p_tog(p_tog), .p_a(p_a), .p_done(p_done));
 reg [15:0] cpu_data;
-always @(posedge clk_sys) if (cpu_latch && rom_rd) cpu_data <= p_q;
+always @(posedge clk_sys) if (cpu_latch && rom_rd) cpu_data <= rq;
 
-integer errs = 0, n, waits, maxw = 0, t0, naborts = 0;
+integer errs = 0, n, waits, maxw = 0, t0, naborts = 0, nhits = 0;
+// 0.7.5: addresses from a small pool (so the cache hits), some sharing a
+// cache line with another tag
+reg [17:1] pool [0:31];
+integer pi;
+initial for (pi = 0; pi < 32; pi = pi + 1) pool[pi] = pi < 16 ? $urandom : {6'($urandom % 64), pool[pi - 16][11:1]};
 reg [17:0] off;
 initial begin
 	repeat (20) @(posedge clk_sys);
@@ -65,10 +72,13 @@ initial begin
 	@(posedge clk_sys) begin ak_din = BASE[31:16]; ak_wr = 1; end
 	@(posedge clk_sys) begin ak_din = BASE[15:0]; ak_wr = 1; end
 	@(posedge clk_sys) ak_wr = 0;
-	for (n = 0; n < 400; n = n + 1) begin
+	repeat (2100) @(posedge clk_sys);
+	clear = 0;
+	for (n = 0; n < 2000; n = n + 1) begin
 		repeat (2 + ($urandom % 9)) @(posedge clk_sys);
 		@(negedge clk_sys);                // (inputs change between the clock's edges)
-		rsize = n < 300 ? 2 : (n < 350 ? 1 : 0);
+		if (n == 1500 || n == 1750) begin clear = 1; repeat (2100) @(posedge clk_sys); clear = 0; end   // (the ROM size changes only with the Mac in reset)
+		rsize = n < 1500 ? 2 : (n < 1750 ? 1 : 0);
 		// 0.7.2: now and then a read cut short (the 68000 reset mid read)
 		if ($urandom % 4 == 0) begin
 			addr = $urandom; rom_rd = 1;
@@ -78,7 +88,7 @@ initial begin
 			@(negedge clk_sys);
 			naborts = naborts + 1;
 		end
-		addr = $urandom;
+		addr = ($urandom % 3) ? pool[$urandom % 32] : $urandom;
 		rom_rd = 1;
 		waits = 0;
 		@(posedge clk_sys);
@@ -91,8 +101,10 @@ initial begin
 			if (errs < 10) $display("read %0d at %h: got %h, want %h", n, off, cpu_data, {mem[off], mem[off + 1]});
 		end
 		if (waits > maxw) maxw = waits;
+		if (rf.hit) nhits = nhits + 1;
 		rom_rd = 0;
 	end
+	$display("%0d cache hits", nhits);
 	$display("%0d reads (and %0d cut short), %0d wrong, longest wait %0d clocks (%0d ns)", n, naborts, errs, maxw, maxw * 32);
 	$finish;
 end

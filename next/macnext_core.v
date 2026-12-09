@@ -892,11 +892,13 @@ wire download_cycle = dio_download && dioBusControl;
 // ROM read of the 68000 starts a 16-bit read (flash_qread.v) as it begins,
 // and its DTACK is held until the word is there and the data controller has
 // latched it in one of the CPU's bus slots.  That costs a ROM read about
-// one wait state (two 8 MHz clocks); RAM and I/O are as before.
+// 15 clk_sys clocks (three 16 MHz bus cycles); 0.7.5 keeps the last 2K ROM
+// words read in a cache (rom_flash.v), which costs nothing on a hit.  RAM
+// and I/O are as before.
 wire        rom_rd = status_mem && !_cpuAS && selectROM && _cpuRW;
 wire        fl_tog, fl_done;
 wire [17:0] fl_a;
-wire [15:0] fl_q;
+wire [15:0] fl_q, rom_q;
 rom_flash rf
 (
 	.clk          (clk_sys),
@@ -905,6 +907,9 @@ rom_flash rf
 	.cpuAddr      (cpuAddr[17:1]),
 	.cpu_latch    (cpuBusControl && memoryLatch),
 	.rom_wait     (rom_wait),
+	.clear        (!n_reset),
+	.fl_q         (fl_q),
+	.q            (rom_q),
 	.p_tog        (fl_tog),
 	.p_a          (fl_a),
 	.p_done       (fl_done)
@@ -945,7 +950,7 @@ wire        mem_oe   = download_cycle ? 1'b0      : (!_ramOE || !_romOE);
 // a drive's read slot: the byte from its track cache, both halves (the drive
 // takes the low one; MiSTer's byte demux from the SDRAM did the same)
 wire [15:0] sdram_do = download_cycle ? 16'hffff :
-                       (rom_rd && cpuBusControl) ? fl_q :
+                       (rom_rd && cpuBusControl) ? rom_q :
                        dskSlotInt ? {cache_int_q, cache_int_q} :
                        dskSlotExt ? {cache_ext_q, cache_ext_q} : sdram_out;
 
