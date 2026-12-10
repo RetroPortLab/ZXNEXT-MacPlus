@@ -31,7 +31,7 @@
 #define AK_STATUS   REG(0x15)   // [0] busy
 #define SPI_BURST   REG(0x18)   // write: receive N bytes (0xFF out); read: next 32-bit word, first byte in [7:0]
 #define JOY_RAW     REG(0x1A)
-#define VIDEO       REG(0x1B)   // [1:0] scanlines, [3:2] tint, [14] 720p
+#define VIDEO       REG(0x1B)   // [1:0] scanlines, [3:2] tint, [4] deflicker, [14] 720p, [15] 480i
 #define CORE_CFG    REG(0x1C)
 #define CORE_STAT   REG(0x1D)   // [8:0] the Mac's picture lines a frame
 #define SPI_CRC     REG(0x1F)   // read: [0] the last burst (data + its 2 CRC bytes) failed CRC16

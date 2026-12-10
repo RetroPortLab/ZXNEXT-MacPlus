@@ -43,11 +43,14 @@ assign packet_bytes[0] = 8'd1 + ~(header[23:16] + header[15:8] + header[7:0] + p
 assign packet_bytes[1] = {1'b0, VIDEO_FORMAT, ACTIVE_FORMAT_INFO_PRESENT, BAR_INFO, SCAN_INFO};
 // SNESNext: the picture's shape goes with the mode: 480p (VIC 2) is 4:3, 720p
 // (VIC 4) 16:9, so a widescreen display needn't stretch 480p
-wire [1:0] par = (vic == 7'd2) ? 2'b01 : (vic == 7'd4) ? 2'b10 : PICTURE_ASPECT_RATIO;
+// NEXTMacPlus 0.7.8: 480i (VIC 6, 1440 x 480i at 27 MHz) is 4:3 and sends
+// each pixel twice (pixel repetition 1)
+wire [1:0] par = (vic == 7'd2 || vic == 7'd6) ? 2'b01 : (vic == 7'd4) ? 2'b10 : PICTURE_ASPECT_RATIO;
+wire [3:0] prep = (vic == 7'd6) ? 4'd1 : PIXEL_REPETITION;
 assign packet_bytes[2] = {COLORIMETRY, par, ACTIVE_FORMAT_ASPECT_RATIO};
 assign packet_bytes[3] = {IT_CONTENT, EXTENDED_COLORIMETRY, RGB_QUANTIZATION_RANGE, NON_UNIFORM_PICTURE_SCALING};
 assign packet_bytes[4] = {1'b0, vic};
-assign packet_bytes[5] = {YCC_QUANTIZATION_RANGE, CONTENT_TYPE, PIXEL_REPETITION};
+assign packet_bytes[5] = {YCC_QUANTIZATION_RANGE, CONTENT_TYPE, prep};
 
 genvar i;
 generate

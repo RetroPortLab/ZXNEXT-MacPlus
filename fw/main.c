@@ -15,7 +15,7 @@
 #include "flash.h"
 #include "rtc.h"
 
-#define VERSION "NEXTMacPlus 0.7.7"
+#define VERSION "NEXTMacPlus 0.7.8"
 #define MACHINE "Mac Plus"
 
 // SRAM (word addresses: rtl/sdram_map.vh)
@@ -48,7 +48,10 @@ static uint8_t mspeed;           // the core's mouse speed index (MacPlus.sv's O
 static uint8_t joymouse = 1;     // a joystick moves the mouse
 static uint8_t tint;             // 0 white, 1 amber, 2 green, 3 paper
 static uint8_t scanlines;
-static uint8_t hdmi720 = 1;
+enum { VM_720P, VM_480P, VM_480I, VMODES };   // the menu's order
+static const char *const vmode_cfg[VMODES] = { "720p", "480p", "480i" };
+static uint8_t vmode = VM_720P;  // VM_480P, VM_720P (VGA off) or VM_480I (15 kHz)
+static uint8_t deflicker = 1;   // 480i: lines mixed in pairs
 static uint8_t hdmi_audio = 1;
 static uint8_t autoload = 1;
 static uint8_t mem4;             // 4 MB (Plus, SE, 512Ke): the ROM from the flash
@@ -66,7 +69,7 @@ static const char *const slot_key[D_SLOTS] = { "scsi6", "scsi5", "floppy1", "flo
 static const struct { const char *key; uint8_t *v; uint8_t max; } cfg_num[] = {
 	{ "turbo", &turbo, 1 }, { "floppy_write", &fdwrite, 1 }, { "mouse_speed", &mspeed, 15 }, { "joystick_mouse", &joymouse, 1 },
 	{ "tint", &tint, 3 }, { "scanlines", &scanlines, 3 }, { "hdmi_audio", &hdmi_audio, 1 }, { "autoload", &autoload, 1 },
-	{ "memory_4mb", &mem4, 1 },
+	{ "memory_4mb", &mem4, 1 }, { "deflicker", &deflicker, 1 },
 };
 #define CFG_NUMS (sizeof(cfg_num) / sizeof(cfg_num[0]))
 
@@ -74,7 +77,7 @@ static void cfg_save(void)
 {
 	FIL fl; UINT n; char *line = (char *)scratch;
 	if (f_open(&fl, cfg_name(), FA_WRITE | FA_CREATE_ALWAYS) != FR_OK) return;
-	snprintf_(line, sizeof(scratch), "model=%s\nhdmi_video=%s\n", model_cfg[model], hdmi720 ? "720p" : "480p");
+	snprintf_(line, sizeof(scratch), "model=%s\nhdmi_video=%s\n", model_cfg[model], vmode_cfg[vmode]);
 	for (int s = 0; s < D_SLOTS; s++) if (slot_key[s][0]) {
 		int l = strlen(line); snprintf_(line + l, sizeof(scratch) - l, "%s=%s\n", slot_key[s], disk_path[s]);
 	}
@@ -98,7 +101,7 @@ static __attribute__((noinline)) void cfg_load(void)
 		if (v) {
 			*v++ = 0;
 			if (!strcmp(l, "model")) { for (int i = 0; i < MODELS; i++) if (!strcmp(v, model_cfg[i])) model = i; }
-			else if (!strcmp(l, "hdmi_video")) hdmi720 = !strcmp(v, "720p");
+			else if (!strcmp(l, "hdmi_video")) { for (int i = 0; i < VMODES; i++) if (!strcmp(v, vmode_cfg[i])) vmode = i; }
 			else {
 				for (int s = 0; s < D_SLOTS; s++) if (slot_key[s][0] && !strcmp(l, slot_key[s])) strlcpy_(disk_path[s], v, PATH_LEN);
 				for (unsigned i = 0; i < CFG_NUMS; i++) if (!strcmp(l, cfg_num[i].key)) { int x = atoi_(v); *cfg_num[i].v = x > cfg_num[i].max ? cfg_num[i].max : x; }
@@ -114,7 +117,8 @@ static uint32_t cfg_shadow;
 
 static void set_video(void)
 {
-	VIDEO = (scanlines & 3) | ((uint32_t)(tint & 3) << 2) | ((uint32_t)hdmi720 << 14);
+	VIDEO = (scanlines & 3) | ((uint32_t)(tint & 3) << 2) | ((uint32_t)(deflicker & 1) << 4) |
+	        ((uint32_t)(vmode == VM_720P) << 14) | ((uint32_t)(vmode == VM_480I) << 15);
 	MISC  = hdmi_audio ? 0 : MISC_DVI;
 	input_joymouse(joymouse, mouse_div_of[mspeed & 15]);
 }
@@ -376,6 +380,7 @@ static void draw_footer(const char *text, int warn)
 
 static const char *const scan_names[4] = { "off", "light (25%)", "medium (50%)", "dark (75%)" };
 static const char *const tint_names[4] = { "white", "amber", "green", "paper" };
+static const char *const vmode_names[VMODES] = { "720p (VGA off)", "480p", "480i 15 kHz" };
 static const char *const item_names[5] = { "Floppy 1", "Floppy 2", "SCSI disk 6", "SCSI disk 5", "HD20" };
 
 static int has_scsi(void) { return model == MODEL_PLUS || model == MODEL_SE; }
@@ -400,10 +405,12 @@ static void draw_menu(void)
 			case MI_MACH:  osd_item(l, IC_MACHINE, "Machine", model_names[model], sel, 0); break;
 			case MI_INPUT: osd_item(l, IC_JOYSTICK, "Mouse and joystick", 0, sel, 0); break;
 			case MI_TINT:  osd_item(l, IC_VIDEO, "Screen", tint_names[tint & 3], sel, 1); break;
-			case MI_SCAN:  if (!hdmi720) { osd_item(l, IC_VIDEO, "Scanlines", "(720p only)", 0, 0); osd_style(l, ST_DIM); }
+			// (the same line: scanlines at 720p, deflicker at 480i)
+			case MI_SCAN:  if (vmode == VM_480I) osd_item(l, IC_VIDEO, "Deflicker", deflicker ? "on" : "off", sel, 1);
+			               else if (vmode != VM_720P) { osd_item(l, IC_VIDEO, "Scanlines", "(720p only)", 0, 0); osd_style(l, ST_DIM); }
 			               else osd_item(l, IC_VIDEO, "Scanlines", scan_names[scanlines & 3], sel, 1);
 			               break;
-			case MI_HDMI:  osd_item(l, IC_VIDEO, "HDMI video", hdmi720 ? "720p (VGA off)" : "480p", sel, 1); break;
+			case MI_HDMI:  osd_item(l, IC_VIDEO, "Video", vmode_names[vmode], sel, 1); break;
 			case MI_AUDIO: osd_item(l, IC_AUDIO, "HDMI audio", hdmi_audio ? "on" : "off (DVI)", sel, 1); break;
 			case MI_AUTO:  osd_item(l, IC_FLOPPY, "Disks at start", autoload ? "the last ones" : "none", sel, 1); break;
 			case MI_EXIT:  osd_item(l, IC_EXIT, "Exit menu", 0, sel, 0); break;
@@ -507,9 +514,9 @@ static __attribute__((noinline)) void menu_key(int k)
 		int d = k == MK_LEFT ? -1 : 1;
 		switch (k) {
 		case MK_UP:   menu_sel = (menu_sel + MAIN_ITEMS - 1) % MAIN_ITEMS;
-		              if (menu_sel == MI_SCAN && !hdmi720) menu_sel--; break;
+		              if (menu_sel == MI_SCAN && vmode == VM_480P) menu_sel--; break;
 		case MK_DOWN: menu_sel = (menu_sel + 1) % MAIN_ITEMS;
-		              if (menu_sel == MI_SCAN && !hdmi720) menu_sel++; break;
+		              if (menu_sel == MI_SCAN && vmode == VM_480P) menu_sel++; break;
 		case MK_ESC: case MK_BACK: menu_close(); return;
 		case MK_LEFT: case MK_RIGHT: case MK_ENTER:
 			switch (menu_sel) {
@@ -523,8 +530,10 @@ static __attribute__((noinline)) void menu_key(int k)
 			case MI_MACH:  if (k == MK_ENTER || k == MK_RIGHT) { menu_mode = M_MACH; menu_sel = 0; } break;
 			case MI_INPUT: if (k == MK_ENTER || k == MK_RIGHT) { menu_mode = M_INPUT; menu_sel = 0; } break;
 			case MI_TINT:  tint = (tint + d) & 3; set_video(); cfg_save(); break;
-			case MI_SCAN:  if (hdmi720) { scanlines = (scanlines + d) & 3; set_video(); cfg_save(); } break;
-			case MI_HDMI:  hdmi720 = !hdmi720; set_video(); cfg_save(); break;
+			case MI_SCAN:  if (vmode == VM_720P) { scanlines = (scanlines + d) & 3; set_video(); cfg_save(); }
+			               else if (vmode == VM_480I) { deflicker = !deflicker; set_video(); cfg_save(); }
+			               break;
+			case MI_HDMI:  vmode = (vmode + VMODES + d) % VMODES; set_video(); cfg_save(); break;
 			case MI_AUDIO: hdmi_audio = !hdmi_audio; set_video(); cfg_save(); break;
 			case MI_AUTO:  autoload = !autoload; cfg_save(); break;
 			case MI_EXIT:  if (k == MK_ENTER) { menu_close(); return; } break;

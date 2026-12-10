@@ -216,7 +216,7 @@ macnext_core core
 	.fq_di       (flash_d_io)
 );
 
-// ------------------------------------------------------------------ video: 720p / 480p for HDMI, 480p VGA
+// ------------------------------------------------------------------ video: 720p / 480p / 480i for HDMI, 480p / 480i VGA
 wire [7:0] vga_r, vga_g, vga_b;
 wire       vga_hs, vga_vs;
 video_mac video
@@ -233,6 +233,8 @@ video_mac video
 	.tint     (video_cfg[3:2]),
 	.dvi_mode (misc[2]),
 	.mode720  (sel720),
+	.mode480i (video_cfg[15]),
+	.deflicker(video_cfg[4]),
 	.io_osd   (io_osd),
 	.io_strobe(io_strobe),
 	.io_din   (io_din),

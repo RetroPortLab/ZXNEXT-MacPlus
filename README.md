@@ -1,8 +1,13 @@
-# ZXNEXT-MacPlus v0.7.7
+# ZXNEXT-MacPlus v0.7.8
 
 An Apple Macintosh Plus for the ZX Spectrum Next (KS3, board Issue 5).
 
 ## What's new
+
+**v0.7.8**
+- A 15 kHz picture for TVs and RGB monitors: Video, then 480i 15 kHz. The picture comes out of the VGA connector (composite sync on the HSYNC pin, as for a SCART cable) and the HDMI connector at the same time.
+- Deflicker (on by default, in 480i only): thin lines in the Mac's black and white picture no longer flicker on an interlaced screen. The picture is a little softer; switch it off for the sharpest picture.
+- If your HDMI screen can't show 480i and the picture is lost, remove the hdmi_video line from \macplus\nextmacplus.cfg on the SD card: the core starts at 720p again.
 
 **v0.7.7**
 - Fixed: v0.7.6 did not start (a screen of noise). The clock from v0.7.6 now works.
@@ -75,7 +80,7 @@ In the menu, choose a drive to pick a disk image for it. To eject a floppy or ha
 - Reset the Mac
 - Machine: model, CPU speed (8 MHz real, or 16 MHz), floppy writes on or off, memory (1 MB or 4 MB on the Plus and SE; 512 KB or 4 MB on the 512Ke)
 - Mouse and joystick: mouse speed, joystick as mouse
-- Screen colour, scanlines (720p), HDMI 720p or 480p, HDMI sound
+- Screen colour, scanlines (720p) or deflicker (480i), video 720p, 480p or 480i 15 kHz, HDMI sound
 - Disks at start: the last ones, or none
 
 **Next keyboard:**
