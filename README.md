@@ -1,8 +1,11 @@
-# ZXNEXT-MacPlus v0.7.6
+# ZXNEXT-MacPlus v0.7.7
 
 An Apple Macintosh Plus for the ZX Spectrum Next (KS3, board Issue 5).
 
 ## What's new
+
+**v0.7.7**
+- Fixed: v0.7.6 did not start (a screen of noise). The clock from v0.7.6 now works.
 
 **v0.7.6**
 - The Mac's clock now starts at the time and date of the Next's own clock (set it in NextZXOS), instead of January 1970. Files saved on the Mac get the right date.

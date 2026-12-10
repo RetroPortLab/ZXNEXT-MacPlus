@@ -1,7 +1,7 @@
 /* NEXTMacPlus control CPU: 56 KB block RAM at 0 (0.7.3; 48 KB until 0.6) */
 MEMORY { RAM (rwx) : ORIGIN = 0x00000000, LENGTH = 56K }
 SECTIONS {
-	.text : { *(.text.start) *(.text*) *(.rodata*) *(.srodata*) } > RAM
+	.text : { KEEP(*start.o(.text.start)) *(.text*) *(.rodata*) *(.srodata*) } > RAM
 	.data : { *(.data*) *(.sdata*) } > RAM
 	.bss (NOLOAD) : { . = ALIGN(4); __bss_start = .; *(.bss*) *(.sbss*) *(COMMON) . = ALIGN(4); __bss_end = .; } > RAM
 	__stack_top = ORIGIN(RAM) + LENGTH(RAM);

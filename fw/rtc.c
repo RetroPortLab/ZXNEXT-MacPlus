@@ -12,8 +12,8 @@ static void lines(uint32_t l) { low = l; I2C = l; wait5(); }
 static void scl(int hi) { lines(hi ? low & ~1u : low | 1u); if (hi) { uint32_t t = millis(); while (!(I2C & 1) && millis() - t < 2) ; } }
 static void sda(int hi) { lines(hi ? low & ~2u : low | 2u); }
 
-static void start(void) { sda(1); scl(1); sda(0); scl(0); }
-static void stop(void)  { sda(0); scl(1); sda(1); }
+static void i2c_start(void) { sda(1); scl(1); sda(0); scl(0); }
+static void i2c_stop(void) { sda(0); scl(1); sda(1); }
 
 static int put(uint32_t b)   // 1 = acked
 {
@@ -53,15 +53,15 @@ int rtc_read(uint32_t *unix_local)
 {
 	uint8_t r[7];
 	low = 0; I2C = 0; wait5();
-	stop();
-	start();
+	i2c_stop();
+	i2c_start();
 	int ok = put(0xD0) && put(0);
 	if (ok) {
-		start();
+		i2c_start();
 		ok = put(0xD1);
 		if (ok) for (int i = 0; i < 7; i++) r[i] = get(i < 6);
 	}
-	stop();
+	i2c_stop();
 	I2C = 0;
 	if (!ok) return 0;
 
