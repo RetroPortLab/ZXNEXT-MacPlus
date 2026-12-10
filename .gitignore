@@ -1,0 +1,10 @@
+build/
+fw/build/
+vivado/build/
+*.jou
+*.log
+.Xil/
+release/
+
+# the Mac ROMs: never in the repository
+*.rom
