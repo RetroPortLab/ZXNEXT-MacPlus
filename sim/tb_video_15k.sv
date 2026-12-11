@@ -1,5 +1,5 @@
-// NEXTMacPlus 0.7.9: video_mac's 15 kHz RGB path with a Mac raster writing the
-// frame buffer: field lengths, picture position, deflicker, no line buffer overrun,
+// NEXTMacPlus 0.7.10: video_mac's 15 kHz RGB path with a Mac raster writing the
+// frame buffer: field lengths, picture position, deflicker, every pixel checked, no line buffer overrun,
 // HDMI 480p alongside.  verilator --binary --timing -Wno-fatal -Wno-lint -Wno-style
 // -Wno-BLKANDNBLK -DSIM --top-module tb sim/tb_video_15k.sv next/video_mac.v next/osd.v next/hdmi/*.sv
 `timescale 1ns/1ps
@@ -10,7 +10,8 @@ reg dfl = 1;
 reg pix_en = 0; reg [9:0] mx = 0; reg [8:0] my = 0;
 wire de_in = mx < 512 && my < 342;
 wire vs_in = !(my >= 350 && my < 354);
-wire pix = (my == 100) || (mx == 0) || (mx == 511);
+function automatic bit pat(input [9:0] x, input [8:0] y); reg [31:0] t; t = x * 32'd2654435761 ^ y * 32'd40503 ^ (x >> 3) * 32'd97 ^ y*y; return t[13] ^ t[7]; endfunction
+wire pix = pat(mx, my);
 always @(posedge clks) begin
   pix_en <= ~pix_en;
   if (pix_en) begin if (mx == 703) begin mx <= 0; my <= (my == 369) ? 0 : my + 1; end else mx <= mx + 1; end
@@ -25,7 +26,7 @@ integer hl=0, hc=0, hdl=0; reg hdq=0, hvq=0;
 always @(posedge clk) begin hdq<=video.h_de; hvq<=video.h_vs; if(video.h_de&&!hdq) hdl++; if(video.h_de) hc++; if(!video.h_vs && hvq) begin $display("HDMI frame: %0d DE lines, %0d DE clocks", hdl, hc); hdl=0; hc=0; end end
 always @(posedge clks) if (video.rq_s[2] != video.rq_s[1] && video.f_busy) $display("OVERRUN at %t", $time);
 integer clkn = 0, dex = 0, nline = 0, fields = 0, lif = 0, hs_last = 0;
-integer first_w, last_w, nmid, non;
+integer first_w, last_w, nmid, non; integer errs = 0;
 reg de_q = 0, hs_q = 0, vs_q = 0; integer fld_at;
 always @(posedge clk) begin
   clkn++;
@@ -38,7 +39,7 @@ always @(posedge clk) begin
     $display("vsync: fld=%0d v=%0d h=%0d, lines %0d, DE lines %0d", video.fld, video.v15, video.h15, lif, nline);
     lif = 0; nline = 0; fields++;
     if (fields == 7) dfl = 0;
-    if (fields == 11) $finish;
+    if (fields == 11) begin $display("errors %0d", errs); $finish; end
   end
   if (video.de_o && !de_q) begin dex = 0; first_w = -1; last_w = -1; nmid = 0; non = 0; fld_at = video.fld; end
   if (video.de_o) begin
@@ -46,6 +47,14 @@ always @(posedge clk) begin
     if (video.rgb_o[23:16] == 8'h7F) nmid++;
     if (video.rgb_o[23:16] == 8'hFF) non++;
     dex++;
+  end
+  if (video.de_o && fields >= 3) begin : chk
+    integer L, r, x, e; reg [7:0] got;
+    L = 2*nline + fld_at; r = L - 69; x = dex - 1; got = video.rgb_o[23:16];
+    if (r >= 0 && r < 342 && x >= 208 && x < 1232) begin
+      e = dfl ? (pat((x-208)/2, r) + ((r < 341) ? pat((x-208)/2, r+1) : 0)) * 2 : pat((x-208)/2, r) * 4;
+      if ((e == 0 && got != 0) || (e == 2 && got != 8'h7F) || (e == 4 && got != 8'hFF)) begin errs++; if (errs < 10) $display("MISMATCH f%0d L=%0d x=%0d got %h exp %0d", fields, L, x, got, e); end
+    end
   end
   if (!video.de_o && de_q) begin
     if (fields >= 3 && (nline == 34 || nline == 35 || nline == 84 || nline == 85 || nline == 120 || nline == 204 || nline == 205))

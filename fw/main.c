@@ -15,7 +15,7 @@
 #include "flash.h"
 #include "rtc.h"
 
-#define VERSION "NEXTMacPlus 0.7.9"
+#define VERSION "NEXTMacPlus 0.7.10"
 #define MACHINE "Mac Plus"
 
 // SRAM (word addresses: rtl/sdram_map.vh)

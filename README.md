@@ -1,10 +1,10 @@
-# ZXNEXT-MacPlus v0.7.9
+# ZXNEXT-MacPlus v0.7.10
 
 An Apple Macintosh Plus for the ZX Spectrum Next (KS3, board Issue 5).
 
 ## What's new
 
-**v0.7.9**
+**v0.7.10**
 - 15 kHz RGB for TVs and RGB monitors on the VGA connector (with a SCART cable: composite sync on the HSYNC pin), as in the other Next cores. Picture and sound, then VGA: "as Next" follows the Next's own video setting (RGB or VGA), or choose 31 kHz or 15 kHz RGB. In 15 kHz mode the menu shows on the VGA screen, and HDMI keeps showing the Mac at 480p (without the menu).
 - Deflicker (on by default, 15 kHz only): thin lines in the Mac's black and white picture no longer flicker on an interlaced screen. The picture is a little softer; switch it off for the sharpest picture.
 - The picture and sound settings now have their own page in the menu.

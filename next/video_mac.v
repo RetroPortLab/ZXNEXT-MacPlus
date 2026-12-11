@@ -88,9 +88,13 @@ wire        fb_we = pix_en && de_in;
 wire [17:0] fb_ra;
 wire [17:0] fb_aa = fb_we ? {wy, wx} : fb_ra;
 reg         fb_qa = 0;
+// (0.7.10: a read only when not writing: the block RAMs' NO_CHANGE mode.
+// 0.7.9 read in every clock, READ_FIRST, and a READ_FIRST write can be lost
+// when the other port, on another clock, reads near the same place: the
+// HDMI output reads all the time, so the picture was scrambled.)
 always @(posedge clk_sys) begin
 	if (fb_we) fb[fb_aa] <= pix;
-	fb_qa <= fb[fb_aa];
+	else fb_qa <= fb[fb_aa];
 end
 
 // ------------------------------------------------------------------ output timing (clk_vid)
