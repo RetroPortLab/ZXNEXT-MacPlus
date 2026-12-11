@@ -5,6 +5,7 @@
 
 enum { MK_UP = 0x100, MK_DOWN, MK_LEFT, MK_RIGHT, MK_ENTER, MK_ESC, MK_BACK };
 
+#define MISC_RGB15K      0x02   // 15 kHz RGB on the VGA connector (HDMI 480p)
 #define MISC_DVI         0x04
 #define MISC_REBOOT_NEXT 0x80
 

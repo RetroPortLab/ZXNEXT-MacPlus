@@ -15,7 +15,7 @@
 #include "flash.h"
 #include "rtc.h"
 
-#define VERSION "NEXTMacPlus 0.7.8"
+#define VERSION "NEXTMacPlus 0.7.9"
 #define MACHINE "Mac Plus"
 
 // SRAM (word addresses: rtl/sdram_map.vh)
@@ -48,10 +48,10 @@ static uint8_t mspeed;           // the core's mouse speed index (MacPlus.sv's O
 static uint8_t joymouse = 1;     // a joystick moves the mouse
 static uint8_t tint;             // 0 white, 1 amber, 2 green, 3 paper
 static uint8_t scanlines;
-enum { VM_720P, VM_480P, VM_480I, VMODES };   // the menu's order
-static const char *const vmode_cfg[VMODES] = { "720p", "480p", "480i" };
-static uint8_t vmode = VM_720P;  // VM_480P, VM_720P (VGA off) or VM_480I (15 kHz)
-static uint8_t deflicker = 1;   // 480i: lines mixed in pairs
+static uint8_t hdmi720 = 1;
+static uint8_t vga_mode;         // VGA connector: 0 as the Next is set up, 1 31 kHz, 2 15 kHz RGB
+static int8_t  next_rgb = -1;    // the Next's config.ini: 1 scandoubler=0 (RGB), 0 VGA, -1 not found
+static uint8_t deflicker = 1;    // 15 kHz: lines mixed in pairs
 static uint8_t hdmi_audio = 1;
 static uint8_t autoload = 1;
 static uint8_t mem4;             // 4 MB (Plus, SE, 512Ke): the ROM from the flash
@@ -77,13 +77,38 @@ static void cfg_save(void)
 {
 	FIL fl; UINT n; char *line = (char *)scratch;
 	if (f_open(&fl, cfg_name(), FA_WRITE | FA_CREATE_ALWAYS) != FR_OK) return;
-	snprintf_(line, sizeof(scratch), "model=%s\nhdmi_video=%s\n", model_cfg[model], vmode_cfg[vmode]);
+	snprintf_(line, sizeof(scratch), "model=%s\nhdmi_video=%s\nvga=%s\n", model_cfg[model], hdmi720 ? "720p" : "480p",
+	          vga_mode == 1 ? "31k" : vga_mode == 2 ? "15k" : "auto");
 	for (int s = 0; s < D_SLOTS; s++) if (slot_key[s][0]) {
 		int l = strlen(line); snprintf_(line + l, sizeof(scratch) - l, "%s=%s\n", slot_key[s], disk_path[s]);
 	}
 	for (unsigned i = 0; i < CFG_NUMS; i++) { int l = strlen(line); snprintf_(line + l, sizeof(scratch) - l, "%s=%u\n", cfg_num[i].key, *cfg_num[i].v); }
 	f_write(&fl, line, strlen(line), &n);
 	f_close(&fl);
+}
+
+// The Next's own video setting (NextZXOS keeps it): scandoubler=0 is 15 kHz
+// RGB for SCART, 1 is 31 kHz VGA (NEXTMegaCD's)
+static __attribute__((noinline)) void next_cfg_load(void)
+{
+	FIL f; UINT n;
+	if (f_open(&f, "0:/machines/next/config.ini", FA_READ) != FR_OK &&
+	    f_open(&f, "1:/machines/next/config.ini", FA_READ) != FR_OK) return;
+	char *data = (char *)scratch;
+	f_read(&f, data, sizeof(scratch) - 1, &n);
+	data[n] = 0;
+	f_close(&f);
+	for (char *l = data; *l; ) {
+		char *e = strchr(l, '\n'); if (e) *e = 0;
+		char *c = strchr(l, ';'); if (c) *c = 0;
+		while (*l == ' ' || *l == '\t') l++;
+		if (!memcmp(l, "scandoubler", 11)) {
+			char *v = strchr(l, '=');
+			if (v) { v++; while (*v == ' ') v++; next_rgb = *v == '0'; }
+		}
+		if (!e) break;
+		l = e + 1;
+	}
 }
 
 static __attribute__((noinline)) void cfg_load(void)
@@ -101,7 +126,8 @@ static __attribute__((noinline)) void cfg_load(void)
 		if (v) {
 			*v++ = 0;
 			if (!strcmp(l, "model")) { for (int i = 0; i < MODELS; i++) if (!strcmp(v, model_cfg[i])) model = i; }
-			else if (!strcmp(l, "hdmi_video")) { for (int i = 0; i < VMODES; i++) if (!strcmp(v, vmode_cfg[i])) vmode = i; }
+			else if (!strcmp(l, "hdmi_video")) hdmi720 = !strcmp(v, "720p");
+			else if (!strcmp(l, "vga")) vga_mode = !strcmp(v, "31k") ? 1 : !strcmp(v, "15k") ? 2 : 0;
 			else {
 				for (int s = 0; s < D_SLOTS; s++) if (slot_key[s][0] && !strcmp(l, slot_key[s])) strlcpy_(disk_path[s], v, PATH_LEN);
 				for (unsigned i = 0; i < CFG_NUMS; i++) if (!strcmp(l, cfg_num[i].key)) { int x = atoi_(v); *cfg_num[i].v = x > cfg_num[i].max ? cfg_num[i].max : x; }
@@ -115,11 +141,13 @@ static __attribute__((noinline)) void cfg_load(void)
 // ------------------------------------------------------------ core control
 static uint32_t cfg_shadow;
 
+// 15 kHz RGB on the VGA connector (HDMI then 480p, without the menu)
+static int vga_rgb(void) { return vga_mode == 2 || (vga_mode == 0 && next_rgb == 1); }
+
 static void set_video(void)
 {
-	VIDEO = (scanlines & 3) | ((uint32_t)(tint & 3) << 2) | ((uint32_t)(deflicker & 1) << 4) |
-	        ((uint32_t)(vmode == VM_720P) << 14) | ((uint32_t)(vmode == VM_480I) << 15);
-	MISC  = hdmi_audio ? 0 : MISC_DVI;
+	VIDEO = (scanlines & 3) | ((uint32_t)(tint & 3) << 2) | ((uint32_t)(deflicker & 1) << 4) | ((uint32_t)hdmi720 << 14);
+	MISC  = (hdmi_audio ? 0 : MISC_DVI) | (vga_rgb() ? MISC_RGB15K : 0);
 	input_joymouse(joymouse, mouse_div_of[mspeed & 15]);
 }
 
@@ -342,8 +370,9 @@ static void win_start(const char *name)
 }
 
 // ------------------------------------------------------------ menu
-enum { M_MAIN, M_FILES, M_MACH, M_INPUT };
-enum { MI_FD1, MI_FD2, MI_SCSI6, MI_SCSI5, MI_HD20, MI_RESET, MI_MACH, MI_INPUT, MI_TINT, MI_SCAN, MI_HDMI, MI_AUDIO, MI_AUTO, MI_EXIT, MAIN_ITEMS };
+enum { M_MAIN, M_FILES, M_MACH, M_INPUT, M_VIDEO };
+enum { MI_FD1, MI_FD2, MI_SCSI6, MI_SCSI5, MI_HD20, MI_RESET, MI_MACH, MI_INPUT, MI_VIDEO, MI_AUTO, MI_EXIT, MAIN_ITEMS };
+enum { VI_TINT, VI_HDMI, VI_SCAN, VI_AUDIO, VI_VGA, VI_DEFL, VI_BACK, VIDEO_ITEMS };
 enum { HI_MODEL, HI_SPEED, HI_FDWRITE, HI_MEM, HI_BACK, MACH_ITEMS };
 enum { II_MSPEED, II_JOY, II_BACK, INPUT_ITEMS };
 static const uint8_t item_slot[5] = { D_FD1, D_FD2, D_SCSI6, D_SCSI5, D_HD20 };
@@ -380,7 +409,6 @@ static void draw_footer(const char *text, int warn)
 
 static const char *const scan_names[4] = { "off", "light (25%)", "medium (50%)", "dark (75%)" };
 static const char *const tint_names[4] = { "white", "amber", "green", "paper" };
-static const char *const vmode_names[VMODES] = { "720p (VGA off)", "480p", "480i 15 kHz" };
 static const char *const item_names[5] = { "Floppy 1", "Floppy 2", "SCSI disk 6", "SCSI disk 5", "HD20" };
 
 static int has_scsi(void) { return model == MODEL_PLUS || model == MODEL_SE; }
@@ -404,14 +432,7 @@ static void draw_menu(void)
 			case MI_RESET: osd_item(l, IC_RESET, "Reset the Mac", 0, sel, 0); break;
 			case MI_MACH:  osd_item(l, IC_MACHINE, "Machine", model_names[model], sel, 0); break;
 			case MI_INPUT: osd_item(l, IC_JOYSTICK, "Mouse and joystick", 0, sel, 0); break;
-			case MI_TINT:  osd_item(l, IC_VIDEO, "Screen", tint_names[tint & 3], sel, 1); break;
-			// (the same line: scanlines at 720p, deflicker at 480i)
-			case MI_SCAN:  if (vmode == VM_480I) osd_item(l, IC_VIDEO, "Deflicker", deflicker ? "on" : "off", sel, 1);
-			               else if (vmode != VM_720P) { osd_item(l, IC_VIDEO, "Scanlines", "(720p only)", 0, 0); osd_style(l, ST_DIM); }
-			               else osd_item(l, IC_VIDEO, "Scanlines", scan_names[scanlines & 3], sel, 1);
-			               break;
-			case MI_HDMI:  osd_item(l, IC_VIDEO, "Video", vmode_names[vmode], sel, 1); break;
-			case MI_AUDIO: osd_item(l, IC_AUDIO, "HDMI audio", hdmi_audio ? "on" : "off (DVI)", sel, 1); break;
+			case MI_VIDEO: osd_item(l, IC_VIDEO, "Picture and sound", 0, sel, 0); break;
 			case MI_AUTO:  osd_item(l, IC_FLOPPY, "Disks at start", autoload ? "the last ones" : "none", sel, 1); break;
 			case MI_EXIT:  osd_item(l, IC_EXIT, "Exit menu", 0, sel, 0); break;
 			}
@@ -420,7 +441,7 @@ static void draw_menu(void)
 		if (!sd_mounted) draw_footer("No SD card (FAT32 or exFAT)", 1);
 		else if (status_msg[0]) draw_footer(status_msg, 1);
 		else if (disk_busy()) draw_footer("Reading the floppy...", 0);
-		else if (menu_sel >= MI_TINT && menu_sel <= MI_AUTO) draw_footer("\x1e \x1f change   Esc close", 0);
+		else if (menu_sel == MI_AUTO) draw_footer("\x1e \x1f change   Esc close", 0);
 		else if (menu_sel <= MI_HD20 && disk_mounted(item_slot[menu_sel])) draw_footer("\x1e eject   Enter change disk", 0);
 		else {
 			// 0.7.4: the hard disks' work (the card's speed against the Mac's asking)
@@ -441,6 +462,22 @@ static void draw_menu(void)
 		osd_rule(1 + HI_MEM);
 		if (status_msg[0]) draw_footer(status_msg, 1);
 		else draw_footer(menu_sel == HI_MODEL || menu_sel == HI_MEM ? "Restarts the Mac" : menu_sel == HI_BACK ? "Enter select   Esc back" : "\x1e \x1f change   Esc back", 0);
+	}
+	else if (menu_mode == M_VIDEO) {
+		int rgb = vga_rgb(), m720 = hdmi720 && !rgb;
+		draw_title("Picture and sound");
+		osd_item(1 + VI_TINT, IC_VIDEO, "Screen", tint_names[tint & 3], menu_sel == VI_TINT, 1);
+		osd_item(1 + VI_HDMI, IC_VIDEO, "HDMI video", rgb ? "480p (VGA is 15 kHz)" : hdmi720 ? "720p (VGA off)" : "480p", menu_sel == VI_HDMI, !rgb);
+		if (rgb) osd_style(1 + VI_HDMI, ST_DIM);
+		osd_item(1 + VI_SCAN, IC_VIDEO, "Scanlines", m720 ? scan_names[scanlines & 3] : "(720p only)", menu_sel == VI_SCAN, m720);
+		if (!m720) osd_style(1 + VI_SCAN, ST_DIM);
+		osd_item(1 + VI_AUDIO, IC_AUDIO, "HDMI audio", hdmi_audio ? "on" : "off (DVI)", menu_sel == VI_AUDIO, 1);
+		osd_item(1 + VI_VGA, IC_VIDEO, "VGA", vga_mode == 1 ? "31 kHz" : vga_mode == 2 ? "15 kHz RGB" : rgb ? "as Next: RGB" : "as Next: 31 kHz", menu_sel == VI_VGA, 1);
+		osd_item(1 + VI_DEFL, IC_VIDEO, "Deflicker", rgb ? (deflicker ? "on" : "off") : "(15 kHz only)", menu_sel == VI_DEFL, rgb);
+		if (!rgb) osd_style(1 + VI_DEFL, ST_DIM);
+		osd_item(1 + VI_BACK, IC_EXIT, "Back", 0, menu_sel == VI_BACK, 0);
+		osd_rule(1 + VI_DEFL);
+		draw_footer(menu_sel == VI_BACK ? "Enter select   Esc back" : "\x1e \x1f change   Esc back", 0);
 	}
 	else if (menu_mode == M_INPUT) {
 		draw_title("Mouse and joystick");
@@ -511,12 +548,9 @@ static __attribute__((noinline)) void menu_key(int k)
 {
 	scroll_t = 0;
 	if (menu_mode == M_MAIN) {
-		int d = k == MK_LEFT ? -1 : 1;
 		switch (k) {
-		case MK_UP:   menu_sel = (menu_sel + MAIN_ITEMS - 1) % MAIN_ITEMS;
-		              if (menu_sel == MI_SCAN && vmode == VM_480P) menu_sel--; break;
-		case MK_DOWN: menu_sel = (menu_sel + 1) % MAIN_ITEMS;
-		              if (menu_sel == MI_SCAN && vmode == VM_480P) menu_sel++; break;
+		case MK_UP:   menu_sel = (menu_sel + MAIN_ITEMS - 1) % MAIN_ITEMS; break;
+		case MK_DOWN: menu_sel = (menu_sel + 1) % MAIN_ITEMS; break;
 		case MK_ESC: case MK_BACK: menu_close(); return;
 		case MK_LEFT: case MK_RIGHT: case MK_ENTER:
 			switch (menu_sel) {
@@ -529,12 +563,7 @@ static __attribute__((noinline)) void menu_key(int k)
 			case MI_RESET: if (k == MK_ENTER) { mac_reset(); menu_close(); return; } break;
 			case MI_MACH:  if (k == MK_ENTER || k == MK_RIGHT) { menu_mode = M_MACH; menu_sel = 0; } break;
 			case MI_INPUT: if (k == MK_ENTER || k == MK_RIGHT) { menu_mode = M_INPUT; menu_sel = 0; } break;
-			case MI_TINT:  tint = (tint + d) & 3; set_video(); cfg_save(); break;
-			case MI_SCAN:  if (vmode == VM_720P) { scanlines = (scanlines + d) & 3; set_video(); cfg_save(); }
-			               else if (vmode == VM_480I) { deflicker = !deflicker; set_video(); cfg_save(); }
-			               break;
-			case MI_HDMI:  vmode = (vmode + VMODES + d) % VMODES; set_video(); cfg_save(); break;
-			case MI_AUDIO: hdmi_audio = !hdmi_audio; set_video(); cfg_save(); break;
+			case MI_VIDEO: if (k == MK_ENTER || k == MK_RIGHT) { menu_mode = M_VIDEO; menu_sel = 0; } break;
 			case MI_AUTO:  autoload = !autoload; cfg_save(); break;
 			case MI_EXIT:  if (k == MK_ENTER) { menu_close(); return; } break;
 			}
@@ -563,6 +592,28 @@ static __attribute__((noinline)) void menu_key(int k)
 				cfg_save();
 			}
 			else if (k == MK_ENTER) { menu_mode = M_MAIN; menu_sel = MI_MACH; }
+			break;
+		}
+	}
+	else if (menu_mode == M_VIDEO) {
+		int d = k == MK_LEFT ? -1 : 1, rgb = vga_rgb();
+		switch (k) {
+		case MK_UP:   do menu_sel = (menu_sel + VIDEO_ITEMS - 1) % VIDEO_ITEMS;
+		              while ((menu_sel == VI_HDMI && rgb) || (menu_sel == VI_SCAN && (rgb || !hdmi720)) || (menu_sel == VI_DEFL && !rgb)); break;
+		case MK_DOWN: do menu_sel = (menu_sel + 1) % VIDEO_ITEMS;
+		              while ((menu_sel == VI_HDMI && rgb) || (menu_sel == VI_SCAN && (rgb || !hdmi720)) || (menu_sel == VI_DEFL && !rgb)); break;
+		case MK_ESC: case MK_BACK: menu_mode = M_MAIN; menu_sel = MI_VIDEO; break;
+		case MK_LEFT: case MK_RIGHT: case MK_ENTER:
+			switch (menu_sel) {
+			case VI_TINT:  tint = (tint + d) & 3; break;
+			case VI_HDMI:  if (!rgb) hdmi720 = !hdmi720; break;
+			case VI_SCAN:  if (hdmi720 && !rgb) scanlines = (scanlines + d) & 3; break;
+			case VI_AUDIO: hdmi_audio = !hdmi_audio; break;
+			case VI_VGA:   vga_mode = (vga_mode + (d < 0 ? 2 : 1)) % 3; break;
+			case VI_DEFL:  if (rgb) deflicker = !deflicker; break;
+			case VI_BACK:  if (k == MK_ENTER) { menu_mode = M_MAIN; menu_sel = MI_VIDEO; } break;
+			}
+			set_video(); cfg_save();
 			break;
 		}
 	}
@@ -701,7 +752,7 @@ int main(void)
 	sd_mounted = card_ok[0] | card_ok[1];
 	pick_home_card();
 	POST = sd_mounted ? 0x02 : 0x42;
-	if (sd_mounted) cfg_load();
+	if (sd_mounted) { next_cfg_load(); cfg_load(); }
 	if (!autoload) for (int s = 0; s < D_SLOTS; s++) disk_path[s][0] = 0;
 	set_video();
 	core_write();

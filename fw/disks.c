@@ -19,7 +19,6 @@ static FIL f[D_SLOTS];
 static uint8_t open_[D_SLOTS], ro_[D_SLOTS];
 // fast seek tables for the big images (FatFs's: a file in up to 31 pieces)
 #define CLMT 64
-static DWORD clmt[3][CLMT];
 // 0.7.3: and for a file in more pieces than that, an index of its clusters:
 // every K-th cluster's number, from one walk of its chain when it is
 // mounted.  A seek then starts from the nearest entry before it and walks
@@ -28,6 +27,9 @@ static DWORD clmt[3][CLMT];
 // block, minutes to start the Mac, and the SCSI disk timing out).
 #define IDX 256
 static DWORD idx_cl[3][IDX];
+// (0.7.9: a slot uses FatFs's table or the index, never both, so the table
+// is the start of the index's room: 768 bytes for the firmware)
+#define clmt idx_cl
 static DWORD idx_k[3];            // clusters an entry; 0: no index (FatFs's table is used, or a small file)
 static uint32_t blk[128];         // a block, word aligned
 

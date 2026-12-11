@@ -117,7 +117,9 @@ STARTUPE2 #(.PROG_USR("FALSE"), .SIM_CCLK_FREQ(0.0)) startup
 wire  [7:0] misc;
 wire [15:0] video_cfg;
 wire clk_sys, clk_pix, clk_ph, clk_vid, clk_vid5, locked;
-wire sel720 = video_cfg[14];
+// HDMI 720p (video_cfg[14]), but not in 15 kHz RGB mode (misc[1]): the VGA
+// connector's clock is the output clock, 27 MHz (as NEXTMegaCD)
+wire sel720 = video_cfg[14] & ~misc[1];
 clocks_mac clocks
 (
 	.clk_50  (clock_50_i),
@@ -216,7 +218,7 @@ macnext_core core
 	.fq_di       (flash_d_io)
 );
 
-// ------------------------------------------------------------------ video: 720p / 480p / 480i for HDMI, 480p / 480i VGA
+// ------------------------------------------------------------------ video: 720p / 480p for HDMI, 480p or 15 kHz RGB VGA
 wire [7:0] vga_r, vga_g, vga_b;
 wire       vga_hs, vga_vs;
 video_mac video
@@ -233,7 +235,7 @@ video_mac video
 	.tint     (video_cfg[3:2]),
 	.dvi_mode (misc[2]),
 	.mode720  (sel720),
-	.mode480i (video_cfg[15]),
+	.rgb15k   (misc[1]),
 	.deflicker(video_cfg[4]),
 	.io_osd   (io_osd),
 	.io_strobe(io_strobe),
